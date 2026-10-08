@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Máscara de buceo y Snorkel -->
+    <path
+        android:fillColor="#0D47A1"
+        android:pathData="M32,38 C26,38 22,42 22,48 L22,60 C22,66 26,70 32,70 L46,70 C50,70 52,72 54,76 C56,72 58,70 62,70 L72,70 C78,70 82,66 82,60 L82,48 C82,42 78,38 72,38 Z M70,44 C74,44 76,46 76,50 L76,58 C76,62 74,64 70,64 L60,64 C56,64 53,66 51,69 C49,66 46,64 42,64 L34,64 C30,64 28,62 28,58 L28,50 C28,46 30,44 34,44 Z M17,51 C15.5,51 15,52 15,54 C15,56 15.5,57 17,57 L22,57 L22,51 Z M82,54 C86,54 88,56 88,60 L88,68 C88,76 80,82 72,82 C67,82 63,80 60,77 L64,73 C66,75 68,76 72,76 C76,76 82,72 82,67 L82,54 Z M84,30 L90,30 L90,52 L84,52 Z M83,26 C83,24 91,24 91,26 L91,29 L83,29 Z" />
+
+    <!-- Check (Palomita de verificación) -->
+    <path
+        android:strokeColor="#FF6D00"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M40,54 L49,63 L68,43" />
+
+</vector>
