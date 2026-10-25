@@ -37,6 +37,12 @@ stateDiagram-v2
 | :---: | :---: | :---: |
 | <img src="docs/diseno/interfaces/screen_inicio.png" width="250"> | <img src="docs/diseno/interfaces/screen_formulario.png" width="250"> | <img src="docs/diseno/interfaces/screen_resumen.png" width="250"> |
 
+## Gestión del proyecto
+
+El seguimiento del desarrollo se organiza en Trello mediante las columnas **Pendientes**, **En proceso** y **Terminadas**.
+
+- **Tablero de Trello:** [AquaCheck Buceo](https://trello.com/b/QaraBhPO/aquacheck-buceo)
+
 ## Integrantes
 
 - Matías Miranda - Desarrollador y Diseñador
