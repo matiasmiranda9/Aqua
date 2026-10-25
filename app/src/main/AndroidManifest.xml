@@ -1,30 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- La cámara es opcional: la app también permite elegir fotos de la galería.
-         No se declara el permiso CAMERA porque usamos la app de cámara del sistema. -->
-    <uses-feature
-        android:name=".AquaCheckApp"
-        android:required="false" />
-
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
-        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
+        android:name=".AquaCheckApp"
         android:label="@string/app_name"
-        android:supportsRtl="true"
         android:theme="@style/Theme.AquaCheck">
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Permite que la app de cámara escriba la foto en nuestro almacenamiento -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

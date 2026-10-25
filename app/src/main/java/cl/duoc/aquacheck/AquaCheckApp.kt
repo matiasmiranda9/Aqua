@@ -1,12 +1,16 @@
 package cl.duoc.aquacheck
 
-// ARCHIVO: Clase Application: crea una sola vez el repositorio que usan los ViewModels.
-
 import android.app.Application
-import cl.duoc.aquacheck.data.local.AquaCheckDatabase
-import cl.duoc.aquacheck.data.repository.PreChequeoRepository
+import androidx.room.Room
+import cl.duoc.aquacheck.data.AppDatabase
+import cl.duoc.aquacheck.data.PreChequeoRepository
 
-/** Crea el repositorio una sola vez; los ViewModels lo obtienen desde aquí (sin librerías de DI). */
+// Se crea una sola vez al abrir la app. Aquí se arma la base de datos y el repositorio,
+// y de aquí los ViewModels los obtienen (inyección de dependencias manual, sin librerías).
 class AquaCheckApp : Application() {
-    val repositorio by lazy { PreChequeoRepository(AquaCheckDatabase.obtener(this)) }
+    // `lazy`: se crea la primera vez que alguien lo pide, no al abrir la app
+    val repositorio by lazy {
+        val db = Room.databaseBuilder(this, AppDatabase::class.java, "aquacheck.db").build()
+        PreChequeoRepository(db.dao())
+    }
 }

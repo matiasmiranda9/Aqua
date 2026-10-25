@@ -1,11 +1,9 @@
 package cl.duoc.aquacheck.model
 
-// ARCHIVO: Modelo de usuario ficticio para el login.
+// Eliminamos la declaración del enum class Rol de aquí
+// porque ya existe en Enums.kt
 
-/** Usuario ficticio de prueba. En un sistema real vendría de un backend. */
 data class Usuario(
     val nombre: String,
-    val usuario: String,
-    val clave: String,
     val rol: Rol
 )

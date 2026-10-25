@@ -1,31 +1,27 @@
 package cl.duoc.aquacheck.model
 
-// ARCHIVO: Enumeraciones del dominio: estado de ítem, resultado, nivel de salud y rol.
-
-/** Estado de cada ítem del checklist. PENDIENTE = aún no evaluado. */
-enum class EstadoItem(val etiqueta: String) {
+// Estado de cada ítem del checklist. PENDIENTE es el valor inicial hasta que el supervisor lo evalúa.
+enum class Estado(val texto: String) {
     PENDIENTE("Pendiente"),
     CUMPLE("Cumple"),
-    OBSERVADO("Observado"),
     NO_CUMPLE("No cumple"),
-    NO_APLICA("No aplica")
+    NO_APLICA("No aplica"),
+    OBSERVADO("Observado")
 }
 
-/** Resultado preliminar del pre-chequeo (el semáforo general). */
-enum class Resultado(val etiqueta: String) {
+// Resultado preliminar del pre-chequeo (el "semáforo" final).
+enum class Resultado(val texto: String) {
     CUMPLE("Cumple"),
     OBSERVADO("Observado"),
     REQUIERE_REVISION("Requiere revisión")
 }
 
-/** Nivel de los parámetros de salud ficticios. */
-enum class NivelSalud(val etiqueta: String) {
-    OK("Normal"),
-    ALERTA("Atención"),
+// Nivel de los parámetros de salud (ficticios).
+enum class NivelSalud(val texto: String) {
+    NORMAL("Normal"),
+    ATENCION("Atención"),
     CRITICO("Crítico")
 }
 
-enum class Rol(val etiqueta: String) {
-    SUPERVISOR("Supervisor de buceo"),
-    ADMIN("Jefe de centro / Admin")
-}
+// Quien registra el pre-chequeo y quien solo revisa el resultado.
+enum class Rol { SUPERVISOR, JEFE }
