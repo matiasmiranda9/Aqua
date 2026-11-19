@@ -1,5 +1,6 @@
 package cl.duoc.aquacheck.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -16,9 +17,22 @@ data class PreChequeo(
     val sistolica: Int,
     val diastolica: Int,
     val saturacion: Int,
-    val temperatura: Double,     // NUEVO
-    val frecuenciaCardiaca: Int, // NUEVO
-    val glicemia: Int,           // NUEVO
+    val temperatura: Double,
+    val frecuenciaCardiaca: Int,
+    val glicemia: Int,
     val alertasEncuesta: List<String>,
-    val resultado: Resultado
+    val resultado: Resultado,
+    @ColumnInfo(defaultValue = "''") val faenaId: String = "",
+    @ColumnInfo(defaultValue = "''") val buzoId: String = "",
+    val edad: Int? = null,
+    val imc: Double? = null,
+    val examenVigente: Boolean? = null,
+    val puntajeCalbuco: Int? = null,
+    val testEsfuerzoVigente: Boolean? = null,
+    @ColumnInfo(defaultValue = "0") val encuestaRespondida: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val fechaEpochMillis: Long = 0,
+    @ColumnInfo(defaultValue = "''") val motivos: List<String> = emptyList(),
+    @ColumnInfo(defaultValue = "'[]'") val evidencias: List<EvidenciaEquipo> = emptyList(),
+    @ColumnInfo(defaultValue = "0") val cerrado: Boolean = false,
+    @ColumnInfo(defaultValue = "'SUPERVISOR'") val rolResponsable: Rol = Rol.SUPERVISOR
 )

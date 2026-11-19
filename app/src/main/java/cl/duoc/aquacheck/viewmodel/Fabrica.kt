@@ -7,13 +7,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.aquacheck.AquaCheckApp
 
-// Obtiene el repositorio desde la Application (APPLICATION_KEY la entrega Android)
-private fun CreationExtras.repositorio() = (this[APPLICATION_KEY] as AquaCheckApp).repositorio
+private fun CreationExtras.aquaCheck() = this[APPLICATION_KEY] as AquaCheckApp
 
-// Le enseña a Android cómo construir los ViewModels que necesitan el repositorio.
-// En las pantallas se usa así: viewModel(factory = Fabrica)
 val Fabrica = viewModelFactory {
-    initializer { HistorialViewModel(repositorio()) }
-    initializer { NuevoViewModel(repositorio(), createSavedStateHandle()) }
-    initializer { DetalleViewModel(createSavedStateHandle(), repositorio()) }
+    initializer { HistorialViewModel(aquaCheck().repositorio) }
+    initializer { NuevoViewModel(aquaCheck().repositorio, createSavedStateHandle()) }
+    initializer { DetalleViewModel(createSavedStateHandle(), aquaCheck().repositorio) }
+    initializer { SesionViewModel(aquaCheck().preferencias, aquaCheck().repositorio::actualizarDesdeServidor) }
 }
