@@ -77,7 +77,7 @@ class PreChequeoInstrumentedTest {
         compose.onNodeWithTag("equipo-$compresor-NO_CUMPLE").performScrollTo().performClick()
 
         compose.onNodeWithText("No se puede cerrar la faena.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(Resultado.REQUIERE_REVISION.texto).assertIsDisplayed()
+        compose.onNodeWithText(Resultado.REQUIERE_REVISION.texto).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("cerrar-prechequeo").assertIsNotEnabled()
         compose.onNodeWithTag("guardar-registro").assertIsEnabled()
     }
