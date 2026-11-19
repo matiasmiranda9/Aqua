@@ -1,16 +1,21 @@
 package cl.duoc.aquacheck.model
 
-class ItemChequeo(val nombre: String, val critico: Boolean)
+data class ItemChequeo(
+    val nombre: String,
+    val critico: Boolean,
+    val evidencia: EquipoEvidencia? = null
+)
 
-// Checklist basado en el estándar DPR-24 y equipamiento de buceo
 val CHECKLIST = listOf(
     ItemChequeo("Máscara facial con comunicaciones", true),
-    ItemChequeo("Umbilical (Aire + Comunicaciones)", true),
-    ItemChequeo("Compresor y filtros Kaeser operativos", true),
-    ItemChequeo("Dispositivo de control (profundímetro/reloj)", true),
+    ItemChequeo("Umbilical de aire y comunicaciones", true),
+    ItemChequeo("Compresor y filtros operativos", true, EquipoEvidencia.FILTROS),
+    ItemChequeo("Dispositivo de control Census", true, EquipoEvidencia.CENSUS),
     ItemChequeo("Buzo de emergencia equipado", true),
-    ItemChequeo("AST (Análisis Seguro de Trabajo) planificado", false),
-    ItemChequeo("Condiciones del entorno (clima, corrientes)", false)
+    ItemChequeo("Análisis seguro de trabajo", false),
+    ItemChequeo("Condiciones del entorno", false),
+    ItemChequeo("Maleta de suministro de aire", true, EquipoEvidencia.AIRE),
+    ItemChequeo("Aletas", true, EquipoEvidencia.ALETAS)
 )
 
 val PREGUNTAS_SALUD = listOf(

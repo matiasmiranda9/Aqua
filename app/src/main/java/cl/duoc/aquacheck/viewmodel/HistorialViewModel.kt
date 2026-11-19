@@ -12,22 +12,19 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 class HistorialViewModel(repo: PreChequeoRepository) : ViewModel() {
-
     val textoBusqueda = MutableStateFlow("")
-    val filtroEstado = MutableStateFlow<Resultado?>(null) // null significa "Todos"
+    val filtroEstado = MutableStateFlow<Resultado?>(null)
 
-    // Combina la base de datos con los filtros actuales en tiempo real
     val registros: StateFlow<List<PreChequeo>> = combine(
-        repo.obtenerTodos(),
-        textoBusqueda,
-        filtroEstado
+        repo.obtenerTodos(), textoBusqueda, filtroEstado
     ) { lista, busqueda, filtro ->
+        val consulta = busqueda.trim()
         lista.filter {
-            val coincideTexto = it.buzo.contains(busqueda, ignoreCase = true) || it.centro.contains(busqueda, ignoreCase = true)
-            val coincideEstado = filtro == null || it.resultado == filtro
-            coincideTexto && coincideEstado
+            val coincideTexto = listOf(it.buzo, it.centro, it.faenaId)
+                .any { campo -> campo.contains(consulta, ignoreCase = true) }
+            coincideTexto && (filtro == null || it.resultado == filtro)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun actualizarBusqueda(texto: String) {
         textoBusqueda.value = texto

@@ -1,29 +1,61 @@
 package cl.duoc.aquacheck.viewmodel
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.duoc.aquacheck.data.PreChequeoRepository
+import cl.duoc.aquacheck.data.importarFotoEvidencia
+import cl.duoc.aquacheck.domain.DatosValidacion
 import cl.duoc.aquacheck.domain.Reglas
+import cl.duoc.aquacheck.domain.SignosSimulados
 import cl.duoc.aquacheck.model.CHECKLIST
+import cl.duoc.aquacheck.model.EquipoEvidencia
 import cl.duoc.aquacheck.model.Estado
-import cl.duoc.aquacheck.model.NivelSalud
+import cl.duoc.aquacheck.model.EvidenciaEquipo
 import cl.duoc.aquacheck.model.PreChequeo
+import cl.duoc.aquacheck.model.Rol
+import cl.duoc.aquacheck.model.Usuario
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+data class FotoEquipoUi(
+    val ruta: String,
+    val fechaEpochMillis: Long,
+    val rutaReferencia: String? = null,
+    val observacion: String = ""
+)
+
 data class NuevoUiState(
-    val rut: String = "",
+    val faenaId: String = "",
     val centro: String = "",
+    val buzoId: String = "",
     val buzo: String = "",
+    val edad: Int? = null,
+    val imc: String = "",
+    val examenVigente: Boolean? = null,
+    val puntajeCalbuco: String = "",
+    val testEsfuerzoVigente: Boolean? = null,
+    val encuestaRespondida: Boolean = false,
     val estados: List<Estado> = List(CHECKLIST.size) { Estado.PENDIENTE },
     val observaciones: String = "",
-    val fotos: List<String> = emptyList(),
+    val fotosEquipos: Map<EquipoEvidencia, FotoEquipoUi> = emptyMap(),
     val sistolica: String = "",
     val diastolica: String = "",
     val saturacion: String = "",
@@ -32,116 +64,273 @@ data class NuevoUiState(
     val glicemia: String = "",
     val alertas: Set<String> = emptySet(),
     val error: String? = null,
-    val guardado: Boolean = false
+    val guardando: Boolean = false,
+    val procesandoFoto: Boolean = false,
+    val idGuardado: Int? = null
 ) {
-    val salud: NivelSalud?
-        get() {
-            val sis = sistolica.toIntOrNull() ?: return null
-            val dia = diastolica.toIntOrNull() ?: return null
-            val sat = saturacion.toIntOrNull() ?: return null
-            val temp = temperatura.toDoubleOrNull() ?: return null
-            val fc = frecuenciaCardiaca.toIntOrNull() ?: return null
-            val glic = glicemia.toIntOrNull() ?: return null
-            return Reglas.nivelSalud(sis, dia, sat, temp, fc, glic, alertas.size)
-        }
+    val signos get() = SignosSimulados(
+        sistolica.toIntOrNull(),
+        diastolica.toIntOrNull(),
+        saturacion.toIntOrNull(),
+        temperatura.numeroDecimal(),
+        frecuenciaCardiaca.toIntOrNull(),
+        glicemia.toIntOrNull()
+    )
+
+    val evaluacion get() = Reglas.evaluar(
+        DatosValidacion(
+            faenaIdentificada = faenaId.isNotBlank() && centro.isNotBlank(),
+            buzoIdentificado = buzoId.isNotBlank() && buzo.isNotBlank(),
+            edad = edad,
+            imc = imc.numeroDecimal(),
+            examenVigente = examenVigente,
+            puntajeCalbuco = puntajeCalbuco.toIntOrNull(),
+            testEsfuerzoVigente = testEsfuerzoVigente,
+            encuestaRespondida = encuestaRespondida,
+            alertasEncuesta = alertas,
+            signos = signos,
+            estados = estados,
+            equiposConFoto = fotosEquipos.keys,
+            observaciones = observaciones
+        )
+    )
 }
 
 class NuevoViewModel(
     private val repo: PreChequeoRepository,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val reloj: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
+    private val _ui = MutableStateFlow(recuperarFormulario())
+    val ui = _ui.asStateFlow()
 
-    private val _ui = MutableStateFlow(
-        NuevoUiState(
-            rut = savedState["rut"] ?: "",
-            centro = savedState["centro"] ?: "",
-            buzo = savedState["buzo"] ?: "",
-            estados = savedState.get<List<String>>("estados")?.map { Estado.valueOf(it) } ?: List(CHECKLIST.size) { Estado.PENDIENTE },
-            observaciones = savedState["observaciones"] ?: "",
-            fotos = savedState["fotos"] ?: emptyList(),
-            sistolica = savedState["sistolica"] ?: "",
-            diastolica = savedState["diastolica"] ?: "",
-            saturacion = savedState["saturacion"] ?: "",
-            temperatura = savedState["temperatura"] ?: "",
-            frecuenciaCardiaca = savedState["fc"] ?: "",
-            glicemia = savedState["glicemia"] ?: "",
-            alertas = savedState.get<List<String>>("alertas")?.toSet() ?: emptySet()
-        )
-    )
-    val ui: StateFlow<NuevoUiState> = _ui.asStateFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val lineasBase = ui.map { it.centro }.distinctUntilChanged().flatMapLatest { centro ->
+        if (centro.isBlank()) flowOf(emptyList()) else repo.lineasBase(centro)
+    }.map { registros ->
+        registros.asSequence()
+            .flatMap { it.evidencias.asSequence() }
+            .filter { it.ruta.isNotBlank() }
+            .distinctBy { it.equipo }
+            .associate { it.equipo to it.ruta }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun seleccionarFaena(faenaId: String, centro: String, buzoId: String, buzo: String, edad: Int) {
+        actualizar { copy(faenaId = faenaId, centro = centro, buzoId = buzoId, buzo = buzo, edad = edad) }
+    }
 
     fun actualizar(cambio: NuevoUiState.() -> NuevoUiState) {
-        _ui.update { estadoActual ->
-            val nuevo = estadoActual.cambio().copy(error = null)
-            savedState["rut"] = nuevo.rut
-            savedState["centro"] = nuevo.centro
-            savedState["buzo"] = nuevo.buzo
-            savedState["estados"] = nuevo.estados.map { it.name }
-            savedState["observaciones"] = nuevo.observaciones
-            savedState["fotos"] = nuevo.fotos
-            savedState["sistolica"] = nuevo.sistolica
-            savedState["diastolica"] = nuevo.diastolica
-            savedState["saturacion"] = nuevo.saturacion
-            savedState["temperatura"] = nuevo.temperatura
-            savedState["fc"] = nuevo.frecuenciaCardiaca
-            savedState["glicemia"] = nuevo.glicemia
-            savedState["alertas"] = nuevo.alertas.toList()
-            nuevo
+        _ui.update { actual ->
+            actual.cambio().copy(error = null).also(::conservarFormulario)
         }
     }
 
-    fun cambiarRut(nuevoRut: String) {
-        val baseDeDatosBuzos = mapOf(
-            "12345678-9" to "Juan Pérez",
-            "19283746-5" to "Miguel Soto",
-            "11111111-1" to "Carlos Gómez"
-        )
-        val nombreEncontrado = baseDeDatosBuzos[nuevoRut]
-        if (nombreEncontrado != null) {
-            actualizar { copy(rut = nuevoRut, buzo = nombreEncontrado) }
-        } else {
-            actualizar { copy(rut = nuevoRut) }
-        }
-    }
-
-    fun guardar(supervisor: String) {
-        val s = _ui.value
-        val sis = s.sistolica.toIntOrNull()
-        val dia = s.diastolica.toIntOrNull()
-        val sat = s.saturacion.toIntOrNull()
-        val temp = s.temperatura.toDoubleOrNull()
-        val fc = s.frecuenciaCardiaca.toIntOrNull()
-        val glic = s.glicemia.toIntOrNull()
-        val hayObservacion = s.estados.any { it == Estado.NO_CUMPLE || it == Estado.OBSERVADO }
-
-        val error = when {
-            s.centro.isBlank() || s.buzo.isBlank() -> "Completa el centro y el buzo"
-            Estado.PENDIENTE in s.estados -> "Evalúa todos los ítems del checklist"
-            hayObservacion && s.observaciones.isBlank() -> "Escribe una observación que justifique"
-            sis == null || dia == null || sat == null || temp == null || fc == null || glic == null -> "Completa todos los parámetros de salud"
-            sat !in 50..100 || sis !in 70..250 || dia !in 40..150 -> "Valores de presión/saturación fuera de rango"
-            else -> null
-        }
-
-        if (error != null || sis == null || dia == null || sat == null || temp == null || fc == null || glic == null) {
-            _ui.update { it.copy(error = error) }
-            return
-        }
-
-        val resultado = Reglas.resultado(s.estados, Reglas.nivelSalud(sis, dia, sat, temp, fc, glic, s.alertas.size))
-        viewModelScope.launch {
-            repo.guardar(
-                PreChequeo(
-                    centro = s.centro.trim(), buzo = s.buzo.trim(), supervisor = supervisor,
-                    fecha = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")),
-                    estados = s.estados, observaciones = s.observaciones.trim(), fotos = s.fotos,
-                    sistolica = sis, diastolica = dia, saturacion = sat,
-                    temperatura = temp, frecuenciaCardiaca = fc, glicemia = glic,
-                    alertasEncuesta = s.alertas.toList(), resultado = resultado
+    fun guardarFoto(equipo: EquipoEvidencia, ruta: String) {
+        actualizar {
+            copy(
+                fotosEquipos = fotosEquipos + (
+                    equipo to FotoEquipoUi(ruta, reloj(), lineasBase.value[equipo])
                 )
             )
-            savedState.keys().forEach { savedState.remove<Any>(it) }
-            _ui.update { it.copy(guardado = true) }
+        }
+    }
+
+    fun procesarFoto(contexto: Context, equipo: EquipoEvidencia, origen: Uri, eliminarOrigen: Boolean = false) {
+        if (ui.value.procesandoFoto || ui.value.guardando) return
+        val aplicacion = contexto.applicationContext
+        val anterior = ui.value.fotosEquipos[equipo]?.ruta
+        _ui.update { it.copy(procesandoFoto = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val uri = withContext(Dispatchers.IO) {
+                    try {
+                        importarFotoEvidencia(aplicacion, origen)
+                    } finally {
+                        if (eliminarOrigen) aplicacion.contentResolver.delete(origen, null, null)
+                    }
+                }
+                guardarFoto(equipo, uri.toString())
+                withContext(Dispatchers.IO) {
+                    anterior?.let { aplicacion.contentResolver.delete(Uri.parse(it), null, null) }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                registrarError("No se pudo guardar la fotografía. Intenta tomarla o adjuntarla otra vez.")
+            } finally {
+                _ui.update { it.copy(procesandoFoto = false) }
+            }
+        }
+    }
+
+    fun borrarFoto(contexto: Context, equipo: EquipoEvidencia) {
+        val ruta = ui.value.fotosEquipos[equipo]?.ruta ?: return
+        actualizar { copy(fotosEquipos = fotosEquipos - equipo) }
+        val aplicacion = contexto.applicationContext
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { aplicacion.contentResolver.delete(Uri.parse(ruta), null, null) }
+        }
+    }
+
+    fun guardarComparacion(equipo: EquipoEvidencia, observacion: String) {
+        val foto = ui.value.fotosEquipos[equipo] ?: return
+        actualizar {
+            copy(fotosEquipos = fotosEquipos + (equipo to foto.copy(observacion = observacion)))
+        }
+    }
+
+    fun cambiarEstado(indice: Int, estado: Estado) {
+        if (indice !in CHECKLIST.indices) return
+        actualizar {
+            copy(estados = estados.toMutableList().apply { this[indice] = estado })
+        }
+    }
+
+    fun registrarError(mensaje: String) {
+        _ui.update { it.copy(error = mensaje) }
+    }
+
+    fun guardar(usuario: Usuario, cerrar: Boolean = false) {
+        val datos = ui.value
+        if (datos.guardando || datos.procesandoFoto || datos.idGuardado != null) return
+        val evaluacion = datos.evaluacion
+        val error = when {
+            usuario.nombre.isBlank() || usuario.rol == Rol.JEFE -> "Este perfil solo puede consultar registros."
+            cerrar && usuario.rol != Rol.SUPERVISOR -> "El supervisor debe solicitar el cierre."
+            datos.faenaId.isBlank() || datos.centro.isBlank() ||
+                datos.buzoId.isBlank() || datos.buzo.isBlank() -> "Selecciona la faena y el buzo desde el catálogo."
+            cerrar && !evaluacion.permiteCierre -> "Resuelve las alertas antes de solicitar el cierre."
+            else -> null
+        }
+        if (error != null) {
+            registrarError(error)
+            return
+        }
+        _ui.update { it.copy(guardando = true, error = null) }
+        val fecha = reloj()
+        val signos = datos.signos
+        val evidencias = CHECKLIST.mapIndexedNotNull { indice, item ->
+            val equipo = item.evidencia ?: return@mapIndexedNotNull null
+            val foto = datos.fotosEquipos[equipo] ?: return@mapIndexedNotNull null
+            EvidenciaEquipo(
+                equipo = equipo,
+                ruta = foto.ruta,
+                fechaEpochMillis = foto.fechaEpochMillis,
+                responsable = usuario.nombre,
+                estado = datos.estados[indice],
+                rutaReferencia = foto.rutaReferencia ?: lineasBase.value[equipo],
+                observacion = foto.observacion.trim()
+            )
+        }
+        val preChequeo = PreChequeo(
+            centro = datos.centro,
+            buzo = datos.buzo,
+            supervisor = usuario.nombre,
+            fecha = formatoFecha.format(Instant.ofEpochMilli(fecha)),
+            estados = datos.estados,
+            observaciones = datos.observaciones.trim(),
+            fotos = evidencias.map { it.ruta },
+            sistolica = signos.sistolica ?: 0,
+            diastolica = signos.diastolica ?: 0,
+            saturacion = signos.saturacion ?: 0,
+            temperatura = signos.temperatura ?: 0.0,
+            frecuenciaCardiaca = signos.frecuenciaCardiaca ?: 0,
+            glicemia = signos.glicemia ?: 0,
+            alertasEncuesta = datos.alertas.toList(),
+            resultado = evaluacion.resultado,
+            faenaId = datos.faenaId,
+            buzoId = datos.buzoId,
+            edad = datos.edad,
+            imc = datos.imc.numeroDecimal(),
+            examenVigente = datos.examenVigente,
+            puntajeCalbuco = datos.puntajeCalbuco.toIntOrNull(),
+            testEsfuerzoVigente = datos.testEsfuerzoVigente,
+            encuestaRespondida = datos.encuestaRespondida,
+            fechaEpochMillis = fecha,
+            motivos = evaluacion.motivos,
+            evidencias = evidencias,
+            cerrado = cerrar,
+            rolResponsable = usuario.rol
+        )
+        viewModelScope.launch {
+            try {
+                val id = repo.guardar(preChequeo)
+                savedState["idGuardado"] = id
+                _ui.update { it.copy(guardando = false, idGuardado = id) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _ui.update { it.copy(guardando = false, error = "No se pudo guardar el registro. Reintenta.") }
+            }
+        }
+    }
+
+    private fun recuperarFormulario() = NuevoUiState(
+        faenaId = savedState["faenaId"] ?: "",
+        centro = savedState["centro"] ?: "",
+        buzoId = savedState["buzoId"] ?: "",
+        buzo = savedState["buzo"] ?: "",
+        edad = savedState["edad"],
+        imc = savedState["imc"] ?: "",
+        examenVigente = savedState["examenVigente"],
+        puntajeCalbuco = savedState["puntajeCalbuco"] ?: "",
+        testEsfuerzoVigente = savedState["testEsfuerzoVigente"],
+        encuestaRespondida = savedState["encuestaRespondida"] ?: false,
+        estados = CHECKLIST.indices.map { i ->
+            savedState.get<ArrayList<String>>("estados")?.getOrNull(i)?.let(Estado::valueOf) ?: Estado.PENDIENTE
+        },
+        observaciones = savedState["observaciones"] ?: "",
+        fotosEquipos = EquipoEvidencia.entries.mapNotNull { equipo ->
+            val ruta = savedState.get<String>("${equipo.name}.ruta") ?: return@mapNotNull null
+            val fecha = savedState.get<Long>("${equipo.name}.fecha") ?: return@mapNotNull null
+            equipo to FotoEquipoUi(
+                ruta = ruta,
+                fechaEpochMillis = fecha,
+                rutaReferencia = savedState["${equipo.name}.referencia"],
+                observacion = savedState["${equipo.name}.observacion"] ?: ""
+            )
+        }.toMap(),
+        sistolica = savedState["sistolica"] ?: "",
+        diastolica = savedState["diastolica"] ?: "",
+        saturacion = savedState["saturacion"] ?: "",
+        temperatura = savedState["temperatura"] ?: "",
+        frecuenciaCardiaca = savedState["fc"] ?: "",
+        glicemia = savedState["glicemia"] ?: "",
+        alertas = savedState.get<ArrayList<String>>("alertas")?.toSet().orEmpty(),
+        idGuardado = savedState["idGuardado"]
+    )
+
+    private fun conservarFormulario(datos: NuevoUiState) {
+        savedState["faenaId"] = datos.faenaId
+        savedState["centro"] = datos.centro
+        savedState["buzoId"] = datos.buzoId
+        savedState["buzo"] = datos.buzo
+        savedState["edad"] = datos.edad
+        savedState["imc"] = datos.imc
+        savedState["examenVigente"] = datos.examenVigente
+        savedState["puntajeCalbuco"] = datos.puntajeCalbuco
+        savedState["testEsfuerzoVigente"] = datos.testEsfuerzoVigente
+        savedState["encuestaRespondida"] = datos.encuestaRespondida
+        savedState["estados"] = ArrayList(datos.estados.map(Estado::name))
+        savedState["observaciones"] = datos.observaciones
+        savedState["sistolica"] = datos.sistolica
+        savedState["diastolica"] = datos.diastolica
+        savedState["saturacion"] = datos.saturacion
+        savedState["temperatura"] = datos.temperatura
+        savedState["fc"] = datos.frecuenciaCardiaca
+        savedState["glicemia"] = datos.glicemia
+        savedState["alertas"] = ArrayList(datos.alertas)
+        EquipoEvidencia.entries.forEach { equipo ->
+            val foto = datos.fotosEquipos[equipo]
+            savedState["${equipo.name}.ruta"] = foto?.ruta
+            savedState["${equipo.name}.fecha"] = foto?.fechaEpochMillis
+            savedState["${equipo.name}.referencia"] = foto?.rutaReferencia
+            savedState["${equipo.name}.observacion"] = foto?.observacion
         }
     }
 }
+
+private val formatoFecha = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")
+    .withZone(ZoneId.of("America/Santiago"))
+
+private fun String.numeroDecimal(): Double? = replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

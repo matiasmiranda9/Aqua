@@ -13,3 +13,12 @@
 .externalNativeBuild
 .cxx
 local.properties
+/app/build/
+/backend/target/
+/backend/data/
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+/.kotlin/
