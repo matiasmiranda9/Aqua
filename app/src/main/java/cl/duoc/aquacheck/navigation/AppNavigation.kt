@@ -118,7 +118,6 @@ fun AppNavigation(sesion: SesionViewModel) {
                 alertasPendientes = alertas.count {
                     it.preChequeoId in idsVisibles && it.postInmersion && it.revisadaPor == null
                 },
-                onActualizar = app.repositorio::actualizarDesdeServidor
             )
         }
 

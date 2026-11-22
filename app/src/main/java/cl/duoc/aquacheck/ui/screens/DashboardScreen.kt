@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
@@ -29,10 +27,8 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Room
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,11 +39,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -57,14 +51,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.aquacheck.R
 import cl.duoc.aquacheck.model.Rol
 import cl.duoc.aquacheck.model.visiblePara
@@ -72,9 +64,6 @@ import cl.duoc.aquacheck.ui.theme.Ambar
 import cl.duoc.aquacheck.ui.theme.Rojo
 import cl.duoc.aquacheck.ui.theme.Verde
 import cl.duoc.aquacheck.viewmodel.HistorialViewModel
-import cl.duoc.aquacheck.weather.ClimaUi
-import cl.duoc.aquacheck.weather.ClimaViewModel
-import cl.duoc.aquacheck.weather.ConsultaClima
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -83,7 +72,6 @@ private val esquinasPanel = RoundedCornerShape(20.dp)
 private val localeDashboard = Locale.forLanguageTag("es-CL")
 private val diaCorto = DateTimeFormatter.ofPattern("EE", localeDashboard)
 private val diaCompleto = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", localeDashboard)
-private val horaClima = DateTimeFormatter.ofPattern("d MMM · HH:mm", localeDashboard)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,18 +88,13 @@ fun DashboardScreen(
     pendientes: Int = 0,
     erroresSync: Int = 0,
     alertasPendientes: Int = 0,
-    onActualizar: (() -> Unit)? = null
 ) {
-    val registrosTotales by vm.registros.collectAsStateWithLifecycle()
+    val registrosTotales by vm.todosRegistros.collectAsStateWithLifecycle()
     val registros = remember(registrosTotales, rolUsuario) {
         registrosTotales.filter { it.visiblePara(rolUsuario) }
     }
     val hoy = LocalDate.now(zonaDashboard)
     val resumen = remember(registros, hoy) { resumenDashboard(registros, hoy) }
-    val contexto = LocalContext.current.applicationContext
-    val climaVm: ClimaViewModel = viewModel(factory = remember(contexto) { ClimaViewModel.fabrica(contexto) })
-    val clima by climaVm.estado.collectAsStateWithLifecycle()
-    LaunchedEffect(enLinea) { if (enLinea) climaVm.actualizar() }
 
     Scaffold(
         topBar = {
@@ -135,7 +118,7 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item { PortadaDashboard(nombreUsuario, rolUsuario) }
-                item { EstadoConexion(enLinea, pendientes, erroresSync, onActualizar) }
+                item { EstadoConexion(enLinea, pendientes, erroresSync) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -161,7 +144,6 @@ fun DashboardScreen(
                     }
                 }
                 item { PanelPrechequeos(resumen) }
-                item { PanelClima(clima, enLinea, climaVm::actualizar) }
             }
         }
     }
@@ -207,7 +189,7 @@ private fun PortadaDashboard(nombre: String, rol: Rol) {
 }
 
 @Composable
-private fun EstadoConexion(enLinea: Boolean, pendientes: Int, errores: Int, onActualizar: (() -> Unit)?) {
+private fun EstadoConexion(enLinea: Boolean, pendientes: Int, errores: Int) {
     val paleta = MaterialTheme.colorScheme
     val color = when {
         errores > 0 -> Rojo
@@ -252,11 +234,6 @@ private fun EstadoConexion(enLinea: Boolean, pendientes: Int, errores: Int, onAc
             Column(Modifier.weight(1f)) {
                 Text(estado, style = MaterialTheme.typography.labelLarge, color = color)
                 if (detalle.isNotBlank()) Text(detalle, style = MaterialTheme.typography.bodySmall)
-            }
-            if (onActualizar != null) {
-                TextButton(onClick = onActualizar, enabled = enLinea, modifier = Modifier.widthIn(max = 150.dp)) {
-                    Text("Actualizar registros")
-                }
             }
         }
     }
@@ -375,59 +352,5 @@ private fun GraficoSemanal(dias: List<DiaDashboard>) {
                 Text(dia.fecha.format(diaCorto).removeSuffix("."), style = MaterialTheme.typography.labelSmall)
             }
         }
-    }
-}
-
-@Composable
-private fun PanelClima(estado: ClimaUi, enLinea: Boolean, actualizar: () -> Unit) {
-    val paleta = MaterialTheme.colorScheme
-    val clima = estado.clima
-    Card(
-        shape = esquinasPanel,
-        colors = CardDefaults.cardColors(containerColor = paleta.primaryContainer, contentColor = paleta.onPrimaryContainer)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tiempo en Calbuco", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    val mensaje = when {
-                        clima != null && (!enLinea || estado.consulta == ConsultaClima.ERROR) ->
-                            "Última consulta guardada · ${clima.horaLocal.format(horaClima)}"
-                        clima != null -> "${clima.condicion} · ${clima.horaLocal.format(horaClima)}"
-                        !enLinea -> "Sin datos guardados"
-                        estado.consulta == ConsultaClima.ERROR -> "Consulta no disponible"
-                        else -> "Consultando condiciones"
-                    }
-                    Text(mensaje, style = MaterialTheme.typography.bodySmall)
-                }
-                IconButton(onClick = actualizar, enabled = enLinea && estado.consulta != ConsultaClima.ACTUALIZANDO) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Actualizar tiempo en Calbuco")
-                }
-            }
-            if (clima != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LecturaClima("Temperatura", valorClima(clima.temperatura, "°C"), Icons.Outlined.Thermostat, Modifier.weight(1f))
-                    LecturaClima("Viento", valorClima(clima.viento, "km/h"), Icons.Outlined.Air, Modifier.weight(1f))
-                    LecturaClima("Ráfagas", valorClima(clima.rafagas, "km/h"), Icons.Outlined.Air, Modifier.weight(1f))
-                }
-            }
-            Text(
-                "Open-Meteo · información contextual para la planificación",
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-    }
-}
-
-private fun valorClima(valor: Double, unidad: String): String =
-    String.format(localeDashboard, "%.1f %s", valor, unidad)
-
-@Composable
-private fun LecturaClima(etiqueta: String, valor: String, icono: ImageVector, modifier: Modifier) {
-    Column(modifier) {
-        Icon(icono, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(valor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        Text(etiqueta, style = MaterialTheme.typography.labelSmall)
     }
 }

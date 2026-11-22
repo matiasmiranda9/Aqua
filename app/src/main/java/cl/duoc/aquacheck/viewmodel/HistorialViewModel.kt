@@ -15,8 +15,11 @@ class HistorialViewModel(repo: PreChequeoRepository) : ViewModel() {
     val textoBusqueda = MutableStateFlow("")
     val filtroEstado = MutableStateFlow<Resultado?>(null)
 
+    val todosRegistros: StateFlow<List<PreChequeo>> = repo.obtenerTodos()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val registros: StateFlow<List<PreChequeo>> = combine(
-        repo.obtenerTodos(), textoBusqueda, filtroEstado
+        todosRegistros, textoBusqueda, filtroEstado
     ) { lista, busqueda, filtro ->
         val consulta = busqueda.trim()
         lista.filter {
