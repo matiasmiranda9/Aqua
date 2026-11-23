@@ -64,7 +64,7 @@ El motor evalúa la edad, el IMC, el examen preocupacional, la evaluación de Ca
 
 Room guarda el registro y su operación de sincronización en una transacción. WorkManager ejecuta la cola al recuperar la conexión. DataStore mantiene preferencias de la app. Cada operación tiene un ID estable y usa la versión confirmada por el servidor para evitar duplicados y sobrescrituras. La interfaz distingue registros pendientes, sincronizados, con error y en conflicto. Un guardado local, incluso verde, sigue siendo provisional hasta la confirmación del servicio.
 
-El panel consulta por separado las condiciones actuales de Calbuco y conserva la última respuesta válida en DataStore para poder mostrarla sin conexión. El semáforo se calcula con los datos del ejercicio y las reglas académicas. [Open-Meteo Forecast API](https://open-meteo.com/en/docs)
+El semáforo se calcula exclusivamente con los datos ingresados en el ejercicio y las reglas académicas. El panel principal muestra el estado de conectividad y sincronización, sin información meteorológica.
 
 ## Probar
 
@@ -98,25 +98,13 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 Guarda la salida que verifica la firma y la versión de la app instalada. Comparte el APK, el informe de pruebas y las capturas del ejercicio. Conserva la clave privada y las contraseñas en el equipo de quien firma.
 
-### Usar el APK de esta entrega
+### Artefactos de instalación
 
-El APK de evaluación se firmó con un certificado de demostración. Puedes instalarlo en un dispositivo donde AquaCheck se instale por primera vez. Si vas a actualizar una instalación anterior y conservar sus datos, compila y firma con el mismo almacén que se usó para esa instalación.
-
-Inicia el JAR adjunto con Java 17 o posterior. En otra terminal, conecta el teléfono por USB, acepta la autorización de depuración y ejecuta `adb reverse`. El APK usa este puente para acceder al puerto 8080 del equipo sin recompilar.
-
-```bash
-java -jar aquacheck-api-1.0.0.jar
-```
-
-```bash
-adb devices
-adb reverse tcp:8080 tcp:8080
-adb install -r AquaCheck-EA4-1.4.0-release.apk
-```
+El repositorio no incluye actualmente un APK ni un JAR de backend precompilados. Para probar la entrega, compila Android desde Android Studio o con Gradle y ejecuta el microservicio desde `backend` con Maven, siguiendo los comandos de las secciones anteriores. No se debe asumir que existe un APK firmado disponible hasta generarlo y verificar su firma localmente.
 
 ## Guion de demostración
 
-1. Inicia la app firmada en el teléfono y abre el panel. Muestra los indicadores y la tarjeta meteorológica con su estado de actualización.
+1. Inicia la app en el teléfono y abre el panel. Muestra el resumen de prechequeos y el estado de conectividad y sincronización.
 2. Elige una faena con un perfil que pueda registrar. Selecciona un buzo ficticio mayor de 45 años sin test vigente o marca el compresor como **No cumple**. Verifica el estado rojo, su motivo y el bloqueo del botón de cierre. Guarda el registro para conservar la trazabilidad.
 3. Usa una inspección distinta con datos válidos de simulación y una foto sintética de cada equipo obligatorio. Deja una observación en un ítem no crítico para ver el amarillo. Marca luego el ítem como **Cumple** y confirma el verde local. Cuando haya una inspección anterior de referencia, abre la comparación fotográfica. [Cuatro fotos sintéticas de muestra](ejemplos-ea4)
 4. Corta la conexión, guarda el prechequeo y abre el historial. Reinicia la app para comprobar que el registro sigue pendiente. Reconecta y espera el resultado del servicio. Usa el perfil supervisor para continuar con la faena cuando se confirme su aprobación.
