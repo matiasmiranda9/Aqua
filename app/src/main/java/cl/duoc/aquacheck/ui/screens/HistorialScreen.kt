@@ -93,7 +93,13 @@ fun HistorialScreen(
                     TarjetaOperacion(registro.buzo, Icons.Default.History) {
                         Text("${registro.centro} · ${registro.fecha}")
                         SemaforoResultado(registro.resultado)
-                        Text(estado.textoEstado(), color = MaterialTheme.colorScheme.primary)
+                        val tocable = enLinea && (estado?.estado == EstadoSincronizacion.PENDIENTE ||
+                            estado?.estado == EstadoSincronizacion.ERROR)
+                        if (tocable) {
+                            TextButton(onClick = onReintentar) { Text("${estado.textoEstado()} · Sincronizar ahora") }
+                        } else {
+                            Text(estado.textoEstado(), color = MaterialTheme.colorScheme.primary)
+                        }
                         if (estado?.estado == EstadoSincronizacion.SINCRONIZADO) {
                             when (estado.fase) {
                                 FaseFaena.APROBADA -> Text("Aprobada por el servidor")

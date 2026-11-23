@@ -64,7 +64,7 @@ El motor evalúa la edad, el IMC, el examen preocupacional, la evaluación de Ca
 
 Room guarda el registro y su operación de sincronización en una transacción. WorkManager ejecuta la cola al recuperar la conexión. DataStore mantiene preferencias de la app. Cada operación tiene un ID estable y usa la versión confirmada por el servidor para evitar duplicados y sobrescrituras. La interfaz distingue registros pendientes, sincronizados, con error y en conflicto. Un guardado local, incluso verde, sigue siendo provisional hasta la confirmación del servicio.
 
-El semáforo se calcula exclusivamente con los datos ingresados en el ejercicio y las reglas académicas. El panel principal muestra el estado de conectividad y sincronización, sin información meteorológica.
+El semáforo se calcula exclusivamente con los datos ingresados en el ejercicio y las reglas académicas. El panel principal muestra el estado de conectividad y sincronización y un recuadro de **clima en Calbuco** obtenido de la API pública Open-Meteo mediante Retrofit (`weather/`). El último dato se guarda con DataStore para verlo sin conexión. Es información contextual: no interviene en el semáforo ni autoriza o bloquea una faena, y se diferencia de los endpoints propios de Spring Boot.
 
 ## Probar
 
@@ -104,7 +104,7 @@ El repositorio no incluye actualmente un APK ni un JAR de backend precompilados.
 
 ## Guion de demostración
 
-1. Inicia la app en el teléfono y abre el panel. Muestra el resumen de prechequeos y el estado de conectividad y sincronización.
+1. Inicia la app en el teléfono y abre el panel. Muestra el resumen de prechequeos, el estado de conectividad y sincronización y el recuadro de clima de la API externa (pulsa **Actualizar**; sin red muestra el último dato guardado).
 2. Elige una faena con un perfil que pueda registrar. Selecciona un buzo ficticio mayor de 45 años sin test vigente o marca el compresor como **No cumple**. Verifica el estado rojo, su motivo y el bloqueo del botón de cierre. Guarda el registro para conservar la trazabilidad.
 3. Usa una inspección distinta con datos válidos de simulación y una foto sintética de cada equipo obligatorio. Deja una observación en un ítem no crítico para ver el amarillo. Marca luego el ítem como **Cumple** y confirma el verde local. Cuando haya una inspección anterior de referencia, abre la comparación fotográfica. [Cuatro fotos sintéticas de muestra](ejemplos-ea4)
 4. Corta la conexión, guarda el prechequeo y abre el historial. Reinicia la app para comprobar que el registro sigue pendiente. Reconecta y espera el resultado del servicio. Usa el perfil supervisor para continuar con la faena cuando se confirme su aprobación.

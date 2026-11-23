@@ -53,6 +53,7 @@ fun DetalleScreen(
     onBitacora: (() -> Unit)? = null,
     onAprobar: (() -> Unit)? = null,
     mensajeOperacion: String? = null,
+    onSincronizar: (() -> Unit)? = null,
     onVolver: () -> Unit
 ) {
     val registro by vm.registro.collectAsState()
@@ -79,7 +80,7 @@ fun DetalleScreen(
                     Text(r.centro, style = MaterialTheme.typography.titleLarge)
                     if (r.faenaId.isNotBlank()) Text("Faena · ${r.faenaId}")
                     SemaforoResultado(r.resultado)
-                    EstadoRegistro(r, sincronizacion)
+                    EstadoRegistro(r, sincronizacion, onSincronizar)
                     Text("Buzo · ${r.buzo}")
                     Text("Responsable · ${r.supervisor} · ${r.rolResponsable.etiqueta()}")
                     Text("Registro · ${r.fecha}")
@@ -141,7 +142,7 @@ fun DetalleScreen(
 }
 
 @Composable
-private fun EstadoRegistro(registro: PreChequeo, sincronizacion: Sincronizacion?) {
+private fun EstadoRegistro(registro: PreChequeo, sincronizacion: Sincronizacion?, onSincronizar: (() -> Unit)?) {
     val etiqueta = when (sincronizacion?.estado) {
         EstadoSincronizacion.PENDIENTE -> "Pendiente de sincronizar"
         EstadoSincronizacion.ERROR -> "Error de sincronización"
@@ -150,6 +151,10 @@ private fun EstadoRegistro(registro: PreChequeo, sincronizacion: Sincronizacion?
         null -> if (registro.faenaId.isBlank()) "Registro local histórico" else "Pendiente de sincronizar"
     }
     Text(etiqueta, style = MaterialTheme.typography.labelLarge)
+    val porSincronizar = sincronizacion?.estado.let { it == EstadoSincronizacion.PENDIENTE || it == EstadoSincronizacion.ERROR }
+    if (porSincronizar && onSincronizar != null) {
+        Button(onClick = onSincronizar, modifier = Modifier.fillMaxWidth()) { Text("Sincronizar ahora") }
+    }
     if (sincronizacion?.estado == EstadoSincronizacion.SINCRONIZADO) {
         Text(
             when (sincronizacion.fase) {
