@@ -1,54 +1,49 @@
 # AquaCheck Buceo
 
-App para digitalizar el control preventivo y la validación de equipos de buceo en centros de cultivo.
+Aplicación Android para digitalizar el control preventivo de equipos y faenas de buceo en centros de cultivo, mediante datos ficticios para una simulación académica.
 
-## Identidad Visual
+## Funcionalidades
 
-- **Paleta de colores:** Azul marino (`#0D47A1`) y Naranja (`#FF6D00`).
-- **Logotipo:**
+- Inicio de sesión con perfiles de buzo, supervisor y jefe de centro.
+- Selección de centros, buzos y faenas desde un catálogo.
+- Registro de prechequeos con validaciones y semáforo académico.
+- Checklist de equipos con evidencia fotográfica.
+- Historial con búsqueda y filtros.
+- Flujo de aprobación e inicio de faena según rol y estado confirmado por el servidor.
+- Registro de bitácora post-inmersión y revisión de alertas.
+- Persistencia local con Room y cola de sincronización para trabajar sin conexión.
+- Backend REST con Spring Boot, seguridad por roles, base H2 y documentación OpenAPI.
 
-<img src="docs/diseno/logo.png" alt="Logotipo AquaCheck Buceo" width="200"/>
+## Tecnologías
 
-## Flujo de Usuario
+- Android: Kotlin, Jetpack Compose, Material 3, MVVM, Room, DataStore, WorkManager y Retrofit.
+- Backend: Java 17, Spring Boot, Spring Security, JDBC y H2.
+- Pruebas: JUnit, MockK, pruebas instrumentadas y JaCoCo.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Inicio
-    Inicio --> SeleccionarRol: Selecciona Buzo o Supervisor
-    SeleccionarRol --> Formulario: Carga pantalla pre-chequeo
-    Formulario --> ValidarCampos: Click en 'Evaluar'
-    
-    state ValidarCampos <<choice>>
-    ValidarCampos --> Formulario: Faltan datos (Alerta)
-    ValidarCampos --> EvaluarVeredicto: Formulario completo
-    
-    state EvaluarVeredicto <<choice>>
-    EvaluarVeredicto --> ResumenApto: Parámetros normales
-    EvaluarVeredicto --> ResumenRevision: Parámetros fuera de rango
-    
-    ResumenApto --> GuardarBD: Click en 'Finalizar y Guardar'
-    ResumenRevision --> GuardarBD: Click en 'Finalizar y Guardar'
-    GuardarBD --> [*]
+## Ejecutar el proyecto
+
+Consulta **[docs/EA4.md](docs/EA4.md)** para conocer los requisitos de entorno, configuración de la URL del backend, cuentas de demostración, comandos de ejecución y pruebas.
+
+Resumen:
+
+```bash
+cd backend
+mvn test
+mvn spring-boot:run
 ```
 
-## Pantallas Principales
+En Android Studio, abre la raíz del repositorio y ejecuta la variante `debug`. La guía explica cómo configurar `AQUACHECK_API_URL` para emulador o dispositivo físico.
 
-| Selección de Rol | Formulario de Pre-chequeo | Resumen y Veredicto |
-| :---: | :---: | :---: |
-| <img src="docs/diseno/interfaces/screen_inicio.png" width="250"> | <img src="docs/diseno/interfaces/screen_formulario.png" width="250"> | <img src="docs/diseno/interfaces/screen_resumen.png" width="250"> |
+## Interfaz
+
+La identidad visual utiliza azul marino y naranja. Las capturas de diseño y recursos gráficos se encuentran en `docs/diseno/`.
 
 ## Gestión del proyecto
 
-El seguimiento del desarrollo se organiza en Trello mediante las columnas **Pendientes**, **En proceso** y **Terminadas**.
+El seguimiento se organiza en Trello con las columnas **Pendientes**, **En proceso** y **Terminadas**.
 
-- **Tablero de Trello:** [AquaCheck Buceo](https://trello.com/b/QaraBhPO/aquacheck-buceo)
+- [Tablero AquaCheck Buceo](https://trello.com/b/QaraBhPO/aquacheck-buceo)
 
-## Integrantes
+## Alcance académico
 
-- Matías Miranda - Desarrollador y Diseñador
-
-## Tecnologías y Herramientas
-
-- **Figma:** Diseño de las pantallas y prototipos visuales.
-- **Mermaid:** Creación de los diagramas de flujo del sistema.
-- **ChatGPT:** Generación de la propuesta para el logotipo.
+Todos los buzos, exámenes, faenas y registros usados en la simulación son ficticios. El semáforo representa reglas del ejercicio y no constituye un diagnóstico médico ni una autorización productiva real.
