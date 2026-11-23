@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -38,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -52,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +68,8 @@ import cl.duoc.aquacheck.ui.theme.Ambar
 import cl.duoc.aquacheck.ui.theme.Rojo
 import cl.duoc.aquacheck.ui.theme.Verde
 import cl.duoc.aquacheck.viewmodel.HistorialViewModel
+import cl.duoc.aquacheck.weather.ClimaUi
+import cl.duoc.aquacheck.weather.ConsultaClima
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -75,7 +81,7 @@ private val diaCompleto = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(
+internal fun DashboardScreen(
     vm: HistorialViewModel,
     nombreUsuario: String,
     rolUsuario: Rol,
@@ -88,6 +94,9 @@ fun DashboardScreen(
     pendientes: Int = 0,
     erroresSync: Int = 0,
     alertasPendientes: Int = 0,
+    clima: ClimaUi = ClimaUi(),
+    onActualizarClima: () -> Unit = {},
+    onSincronizar: () -> Unit = {},
 ) {
     val registrosTotales by vm.todosRegistros.collectAsStateWithLifecycle()
     val registros = remember(registrosTotales, rolUsuario) {
@@ -118,7 +127,8 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item { PortadaDashboard(nombreUsuario, rolUsuario) }
-                item { EstadoConexion(enLinea, pendientes, erroresSync) }
+                item { EstadoConexion(enLinea, pendientes, erroresSync, onSincronizar) }
+                item { PanelClima(clima, enLinea, onActualizarClima) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -189,7 +199,7 @@ private fun PortadaDashboard(nombre: String, rol: Rol) {
 }
 
 @Composable
-private fun EstadoConexion(enLinea: Boolean, pendientes: Int, errores: Int) {
+private fun EstadoConexion(enLinea: Boolean, pendientes: Int, errores: Int, onSincronizar: () -> Unit) {
     val paleta = MaterialTheme.colorScheme
     val color = when {
         errores > 0 -> Rojo
@@ -220,10 +230,13 @@ private fun EstadoConexion(enLinea: Boolean, pendientes: Int, errores: Int) {
             else -> "$errores registros con error o conflicto"
         }
     ).joinToString(" · ")
+    val porSincronizar = pendientes > 0 || errores > 0
     Surface(
+        onClick = onSincronizar,
+        enabled = enLinea && porSincronizar,
         color = paleta.surfaceContainer,
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().testTag("estado-conexion")
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -234,6 +247,48 @@ private fun EstadoConexion(enLinea: Boolean, pendientes: Int, errores: Int) {
             Column(Modifier.weight(1f)) {
                 Text(estado, style = MaterialTheme.typography.labelLarge, color = color)
                 if (detalle.isNotBlank()) Text(detalle, style = MaterialTheme.typography.bodySmall)
+                if (porSincronizar) {
+                    Text(
+                        if (enLinea) "Toca aquí para sincronizar ahora" else "Se sincronizará solo al recuperar internet",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = paleta.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelClima(clima: ClimaUi, enLinea: Boolean, onActualizar: () -> Unit) {
+    val paleta = MaterialTheme.colorScheme
+    val texto = remember(clima, enLinea) { textoClima(clima.clima, clima.consulta, enLinea) }
+    val actualizando = clima.consulta == ConsultaClima.ACTUALIZANDO
+    Surface(
+        color = paleta.surfaceContainer,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().testTag("panel-clima")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Outlined.Cloud, contentDescription = null, tint = paleta.secondary, modifier = Modifier.size(21.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Clima en Calbuco · información externa", style = MaterialTheme.typography.labelMedium, color = paleta.onSurfaceVariant)
+                Text(texto.titulo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                texto.detalle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Text(texto.fuente, style = MaterialTheme.typography.bodySmall, color = paleta.onSurfaceVariant)
+                Text(
+                    "Dato contextual: no autoriza ni bloquea faenas.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = paleta.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onActualizar, enabled = enLinea && !actualizando) {
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(" Actualizar")
             }
         }
     }

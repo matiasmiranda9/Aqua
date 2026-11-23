@@ -237,8 +237,20 @@ internal fun FormularioPreChequeo(
             }
 
             SeccionExpandible("Checklist de seguridad", Icons.Default.Checklist) {
+                val cumplidos = ui.estados.count { it == Estado.CUMPLE }
+                Text(
+                    "$cumplidos de ${CHECKLIST.size} controles en «Cumple»",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Button(
+                    onClick = { CHECKLIST.indices.forEach { cambiarEstado(it, Estado.CUMPLE) } },
+                    modifier = Modifier.fillMaxWidth().testTag("marcar-todo-cumple")
+                ) { Text("Marcar todo como Cumple") }
+                Text(
+                    "Revisa físicamente cada equipo y cambia con ✖ lo que no cumpla.",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 CHECKLIST.forEachIndexed { indice, item ->
-                    if (indice > 0) HorizontalDivider()
                     ItemChecklist(item, ui.estados[indice], { cambiarEstado(indice, it) }, indice)
                 }
                 Campo(ui.observaciones, { valor -> actualizar { copy(observaciones = valor) } }, "Observaciones del checklist")

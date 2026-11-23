@@ -37,6 +37,7 @@ import cl.duoc.aquacheck.viewmodel.Fabrica
 import cl.duoc.aquacheck.viewmodel.FaenasViewModel
 import cl.duoc.aquacheck.viewmodel.NuevoViewModel
 import cl.duoc.aquacheck.viewmodel.SesionViewModel
+import cl.duoc.aquacheck.weather.ClimaViewModel
 
 private const val rutaNuevo = "nuevo/{faenaId}/{centro}/{buzoId}/{buzo}/{edad}"
 private val argumentosNuevo = listOf(
@@ -62,6 +63,8 @@ fun AppNavigation(sesion: SesionViewModel) {
         }
     }
     val faenas: FaenasViewModel = viewModel(factory = fabrica)
+    val climaVm: ClimaViewModel = viewModel(factory = ClimaViewModel.fabrica(app))
+    val clima by climaVm.estado.collectAsState()
     val catalogoVm: CatalogoViewModel = viewModel(factory = fabrica)
     val sincronizaciones by faenas.sincronizaciones.collectAsState()
     val conectividad by faenas.conectividad.collectAsState()
@@ -90,6 +93,7 @@ fun AppNavigation(sesion: SesionViewModel) {
         if (rol != null && conectividad) {
             app.repositorio.actualizarDesdeServidor()
             catalogoVm.actualizar(rol)
+            climaVm.actualizar()
         }
     }
 
@@ -118,6 +122,9 @@ fun AppNavigation(sesion: SesionViewModel) {
                 alertasPendientes = alertas.count {
                     it.preChequeoId in idsVisibles && it.postInmersion && it.revisadaPor == null
                 },
+                clima = clima,
+                onActualizarClima = climaVm::actualizar,
+                onSincronizar = { faenas.reintentar() },
             )
         }
 
@@ -202,6 +209,7 @@ fun AppNavigation(sesion: SesionViewModel) {
                     nav.navigate("bitacora/$id")
                 }) else null,
                 mensajeOperacion = mensaje,
+                onSincronizar = if (conectividad) ({ faenas.reintentar() }) else null,
                 onVolver = { faenas.limpiarMensaje(); nav.popBackStack() }
             )
         }
