@@ -13,6 +13,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cl.duoc.aquacheck.domain.Elegibilidad
 import cl.duoc.aquacheck.model.CatalogoFaenas
+import cl.duoc.aquacheck.model.PreChequeo
 import cl.duoc.aquacheck.model.FaenaCatalogo
 import cl.duoc.aquacheck.model.FichaBuzo
 
@@ -30,7 +33,8 @@ fun CatalogoScreen(
     puedeCrear: Boolean,
     catalogoLocal: Boolean,
     onSeleccionar: (FaenaCatalogo, FichaBuzo) -> Unit,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    registros: List<PreChequeo> = emptyList()
 ) {
     var seleccion by rememberSaveable { mutableStateOf<String?>(null) }
     var busqueda by rememberSaveable { mutableStateOf("") }
@@ -74,12 +78,54 @@ fun CatalogoScreen(
                     it.nombre.contains(busqueda.trim(), ignoreCase = true) || it.id.contains(busqueda.trim(), ignoreCase = true)
                 }
                 items(fichas, key = { it.id }) { buzo ->
+                    val centroNombre = centros[faena.centroId]?.nombre.orEmpty()
+                    val motivos = Elegibilidad.motivos(buzo, faena.centroId, centroNombre)
+                    val historial = registros.filter {
+                        it.buzoId == buzo.id || it.buzo.equals(buzo.nombre, ignoreCase = true)
+                    }
+                    var verFicha by rememberSaveable(buzo.id) { mutableStateOf(false) }
                     TarjetaOperacion(buzo.nombre, Icons.Default.AccountCircle) {
                         Text("Ficha ${buzo.id.uppercase()} · ${buzo.edad} años")
-                        Text("Perfil simulado para el prechequeo.",
-                            style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Escuela de buceo: " + (buzo.puntajeEscuela?.let { "puntaje $it" } ?: "sin puntaje ni grado"),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            if (buzo.habilitado) "Estado: Habilitado" else "Estado: No habilitado",
+                            color = if (buzo.habilitado) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            "Centros: " + buzo.centrosIds.mapNotNull { centros[it]?.nombre }.ifEmpty { listOf("sin centros asociados") }
+                                .joinToString(", "),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text("Faenas registradas: ${historial.size}", style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { verFicha = !verFicha }) {
+                            Text(if (verFicha) "Ocultar historial y documentos" else "Ver historial y documentos")
+                        }
+                        if (verFicha) {
+                            Text("Carpeta documental (simulada)", style = MaterialTheme.typography.titleSmall)
+                            if (buzo.documentos.isEmpty()) Text("Sin documentos cargados.", style = MaterialTheme.typography.bodySmall)
+                            buzo.documentos.forEach { Text("• ${it.nombre}: ${it.detalle}", style = MaterialTheme.typography.bodySmall) }
+                            Text("Historial de faenas", style = MaterialTheme.typography.titleSmall)
+                            if (historial.isEmpty()) Text("Aún no tiene faenas registradas.", style = MaterialTheme.typography.bodySmall)
+                            historial.take(5).forEach {
+                                Text("• ${it.fecha} · ${it.centro} · ${it.resultado.texto}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        if (motivos.isNotEmpty()) {
+                            Text(
+                                "Asignación bloqueada",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            motivos.forEach {
+                                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                         if (puedeCrear) Button(onClick = { onSeleccionar(faena, buzo) }) {
-                            Text("Iniciar prechequeo")
+                            Text(if (motivos.isEmpty()) "Iniciar prechequeo" else "Registrar faena bloqueada")
                         }
                     }
                 }

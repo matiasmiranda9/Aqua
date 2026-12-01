@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.Anchor
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -61,7 +64,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import cl.duoc.aquacheck.data.observarConectividad
+import cl.duoc.aquacheck.domain.Descanso
 import cl.duoc.aquacheck.domain.Evaluacion
+import cl.duoc.aquacheck.domain.RangoProfundidad
+import cl.duoc.aquacheck.domain.SugerenciaPuerto
+import cl.duoc.aquacheck.model.FichaBuzo
 import cl.duoc.aquacheck.model.CHECKLIST
 import cl.duoc.aquacheck.model.EquipoEvidencia
 import cl.duoc.aquacheck.model.Estado
@@ -76,6 +83,9 @@ import cl.duoc.aquacheck.ui.components.SemaforoResultado
 import cl.duoc.aquacheck.data.crearFotoEvidencia
 import cl.duoc.aquacheck.viewmodel.NuevoUiState
 import cl.duoc.aquacheck.viewmodel.NuevoViewModel
+
+private const val ORIGEN_CLIMA = "Clima Open-Meteo (simulación)"
+private const val ORIGEN_MANUAL = "Registro manual del supervisor"
 
 @Composable
 private fun SeccionExpandible(
@@ -118,6 +128,8 @@ fun NuevoScreen(
     vm: NuevoViewModel,
     usuario: Usuario,
     onGuardado: ((Int) -> Unit)? = null,
+    buzosEmergencia: List<FichaBuzo> = emptyList(),
+    sugerenciaPuerto: SugerenciaPuerto? = null,
     onVolver: () -> Unit
 ) {
     val ui by vm.ui.collectAsState()
@@ -126,6 +138,12 @@ fun NuevoScreen(
     val enLinea by remember(contexto) { observarConectividad(contexto.applicationContext) }.collectAsState(initial = true)
     var equipoSeleccionado by rememberSaveable { mutableStateOf<String?>(null) }
     var capturaTemporal by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(sugerenciaPuerto, ui.puertoOrigen) {
+        if (sugerenciaPuerto != null && ui.puertoOrigen.isBlank()) {
+            vm.actualizar { copy(puertoCerrado = sugerenciaPuerto.cerrado, puertoOrigen = ORIGEN_CLIMA) }
+        }
+    }
 
     LaunchedEffect(ui.idGuardado) {
         ui.idGuardado?.let { id -> if (onGuardado == null) onVolver() else onGuardado(id) }
@@ -154,6 +172,8 @@ fun NuevoScreen(
         usuario = usuario,
         referencias = referencias,
         enLinea = enLinea,
+        buzosEmergencia = buzosEmergencia,
+        sugerenciaPuerto = sugerenciaPuerto,
         onVolver = onVolver,
         actualizar = vm::actualizar,
         cambiarEstado = vm::cambiarEstado,
@@ -180,13 +200,15 @@ fun NuevoScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun FormularioPreChequeo(
     ui: NuevoUiState,
     usuario: Usuario,
     referencias: Map<EquipoEvidencia, String> = emptyMap(),
     enLinea: Boolean = true,
+    buzosEmergencia: List<FichaBuzo> = emptyList(),
+    sugerenciaPuerto: SugerenciaPuerto? = null,
     onVolver: () -> Unit = {},
     actualizar: (NuevoUiState.() -> NuevoUiState) -> Unit,
     cambiarEstado: (Int, Estado) -> Unit,
@@ -234,6 +256,80 @@ internal fun FormularioPreChequeo(
                 Text("Buzo · ${ui.buzo.ifBlank { "Sin seleccionar" }}${ui.edad?.let { " · $it años" }.orEmpty()}")
                 Text("Responsable del registro · ${usuario.nombre}")
                 Text("Datos ficticios para una simulación académica.", style = MaterialTheme.typography.bodySmall)
+            }
+
+            SeccionExpandible("Profundidad, emergencia y puerto", Icons.Default.Anchor, expandidoInicial = true) {
+                Text("Rango de profundidad", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RangoProfundidad.entries.forEach { rango ->
+                        FilterChip(
+                            selected = ui.rangoProfundidad == rango,
+                            onClick = { actualizar { copy(rangoProfundidad = rango) } },
+                            label = { Text(rango.texto) },
+                            modifier = Modifier.testTag("rango-${rango.name}")
+                        )
+                    }
+                }
+                if (ui.rangoProfundidad?.exigeEvidenciaSeguridad == true) {
+                    Text(
+                        "Inmersión sobre ${RangoProfundidad.UMBRAL_EVIDENCIA_METROS} m: la foto de la maleta de " +
+                            "suministro de aire es obligatoria para cerrar la faena.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                HorizontalDivider()
+                Text("Buzo de emergencia (distinto del principal)", style = MaterialTheme.typography.titleSmall)
+                val candidatos = buzosEmergencia.filter { it.id != ui.buzoId }
+                if (candidatos.isEmpty()) Text("No hay otro buzo disponible en el catálogo.", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    candidatos.forEach { candidato ->
+                        FilterChip(
+                            selected = ui.emergenciaId == candidato.id,
+                            onClick = { actualizar { copy(emergenciaId = candidato.id, emergencia = candidato.nombre) } },
+                            label = { Text(candidato.nombre) },
+                            modifier = Modifier.testTag("emergencia-${candidato.id}")
+                        )
+                    }
+                }
+                OpcionEncuesta("Disponible y con su equipo completo", ui.emergenciaListo) { marcado ->
+                    actualizar { copy(emergenciaListo = marcado) }
+                }
+                HorizontalDivider()
+                Text("Capitanía de Puerto (estado simulado)", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !ui.puertoCerrado,
+                        onClick = { actualizar { copy(puertoCerrado = false, puertoOrigen = ORIGEN_MANUAL) } },
+                        label = { Text("Abierto") },
+                        modifier = Modifier.testTag("puerto-abierto")
+                    )
+                    FilterChip(
+                        selected = ui.puertoCerrado,
+                        onClick = { actualizar { copy(puertoCerrado = true, puertoOrigen = ORIGEN_MANUAL) } },
+                        label = { Text("Cerrado por mal clima") },
+                        modifier = Modifier.testTag("puerto-cerrado")
+                    )
+                }
+                sugerenciaPuerto?.let { Text(it.detalle, style = MaterialTheme.typography.bodySmall) }
+                Text(
+                    if (ui.puertoOrigen.isBlank()) "Sin consulta externa: se asume abierto."
+                    else "Origen del estado: ${ui.puertoOrigen}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                HorizontalDivider()
+                if (ui.descansoRestanteMin > 0) {
+                    Text(
+                        "Descanso de ${Descanso.HORAS} h: el buzo podrá volver en ${Descanso.texto(ui.descansoRestanteMin)}.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Text("Descanso de ${Descanso.HORAS} h cumplido.", style = MaterialTheme.typography.bodySmall)
+                }
+                ui.bloqueosAsignacion.forEach {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
             }
 
             SeccionExpandible("Checklist de seguridad", Icons.Default.Checklist) {

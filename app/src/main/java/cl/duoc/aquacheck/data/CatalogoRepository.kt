@@ -74,7 +74,15 @@ class CatalogoRepository(context: Context) {
             FaenaCatalogo(getString("id"), getString("centroId"), getString("nombre"))
         }.filter { it.centroId in ids }
         val buzos = json.getJSONArray(2).elementos {
-            FichaBuzo(getString("id"), getString("nombre"), getInt("edad"))
+            val id = getString("id")
+            val extras = CatalogoSimulado.buzos.firstOrNull { it.id == id }
+            FichaBuzo(
+                id, getString("nombre"), getInt("edad"),
+                puntajeEscuela = extras?.puntajeEscuela,
+                habilitado = extras?.habilitado ?: false,
+                centrosIds = extras?.centrosIds.orEmpty(),
+                documentos = extras?.documentos.orEmpty()
+            )
         }
         CatalogoFaenas(centros, faenas, buzos)
     }.getOrNull()

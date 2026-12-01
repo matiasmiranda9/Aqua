@@ -2,6 +2,7 @@ package cl.duoc.aquacheck
 
 import androidx.lifecycle.SavedStateHandle
 import cl.duoc.aquacheck.data.PreChequeoRepository
+import cl.duoc.aquacheck.domain.RangoProfundidad
 import cl.duoc.aquacheck.model.CHECKLIST
 import cl.duoc.aquacheck.model.EquipoEvidencia
 import cl.duoc.aquacheck.model.Estado
@@ -42,6 +43,7 @@ class NuevoViewModelTest {
     fun preparar() {
         Dispatchers.setMain(dispatcher)
         every { repo.lineasBase(any(), any()) } returns flowOf(emptyList())
+        coEvery { repo.ultimaInmersion(any()) } returns null
     }
 
     @After
@@ -83,6 +85,10 @@ class NuevoViewModelTest {
         assertTrue(vm.lineasBase.first().isEmpty())
         vm.seleccionarFaena("fc-101", "Centro Calbuco", "bz-01", "Alicia Rojas", 34)
         vm.actualizar {
+            copy(rangoProfundidad = RangoProfundidad.R11_20, emergenciaId = "bz-02", emergencia = "Martín Soto",
+                emergenciaListo = true, puertoCerrado = false, puertoOrigen = "MANUAL")
+        }
+        vm.actualizar {
             copy(imc = "23,5", examenVigente = true, puntajeCalbuco = "84", testEsfuerzoVigente = false,
                 encuestaRespondida = true, sistolica = "120", diastolica = "80", saturacion = "98",
                 temperatura = "36,5", frecuenciaCardiaca = "75", glicemia = "95")
@@ -107,6 +113,61 @@ class NuevoViewModelTest {
         assertTrue(registro.cerrado)
         assertEquals(4, registro.evidencias.size)
         assertEquals(hora, registro.fechaEpochMillis)
+        assertEquals("R11_20", registro.rangoProfundidad)
+        assertEquals("bz-02", registro.emergenciaId)
+        assertTrue(registro.emergenciaListo)
         assertEquals("revisión previa", registro.evidencias.single { it.equipo == EquipoEvidencia.FILTROS }.observacion)
+    }
+
+    private fun completarFormulario(vm: NuevoViewModel) {
+        vm.actualizar {
+            copy(imc = "23,5", examenVigente = true, puntajeCalbuco = "84", testEsfuerzoVigente = false,
+                encuestaRespondida = true, sistolica = "120", diastolica = "80", saturacion = "98",
+                temperatura = "36,5", frecuenciaCardiaca = "75", glicemia = "95",
+                rangoProfundidad = RangoProfundidad.R11_20, emergenciaId = "bz-02", emergencia = "Martín Soto",
+                emergenciaListo = true)
+        }
+        CHECKLIST.indices.forEach { vm.cambiarEstado(it, Estado.CUMPLE) }
+        EquipoEvidencia.entries.forEach { vm.guardarFoto(it, "file:///simulada/${it.name}.jpg") }
+    }
+
+    @Test
+    fun formularioCompletoQuedaAprobadoParaRevision() = runTest(dispatcher) {
+        val vm = NuevoViewModel(repo, SavedStateHandle()) { 10000L }
+        vm.seleccionarFaena("fc-101", "Centro Calbuco", "bz-01", "Alicia Rojas", 34)
+        completarFormulario(vm)
+        advanceUntilIdle()
+        assertEquals(Resultado.CUMPLE, vm.ui.value.evaluacion.resultado)
+    }
+
+    @Test
+    fun puertoCerradoBloqueaLaFaena() = runTest(dispatcher) {
+        val vm = NuevoViewModel(repo, SavedStateHandle()) { 10000L }
+        vm.seleccionarFaena("fc-101", "Centro Calbuco", "bz-01", "Alicia Rojas", 34)
+        completarFormulario(vm)
+        vm.actualizar { copy(puertoCerrado = true) }
+        advanceUntilIdle()
+        assertEquals(Resultado.REQUIERE_REVISION, vm.ui.value.evaluacion.resultado)
+    }
+
+    @Test
+    fun descansoDe24HorasBloqueaAlBuzoQueInmersionoRecientemente() = runTest(dispatcher) {
+        val ahora = 100L * 3_600_000L
+        coEvery { repo.ultimaInmersion("Alicia Rojas") } returns ahora - 2L * 3_600_000L
+        val vm = NuevoViewModel(repo, SavedStateHandle()) { ahora }
+        vm.seleccionarFaena("fc-101", "Centro Calbuco", "bz-01", "Alicia Rojas", 34)
+        completarFormulario(vm)
+        advanceUntilIdle()
+        assertTrue(vm.ui.value.descansoRestanteMin > 0)
+        assertEquals(Resultado.REQUIERE_REVISION, vm.ui.value.evaluacion.resultado)
+    }
+
+    @Test
+    fun asignacionNoElegibleBloqueaElRegistro() = runTest(dispatcher) {
+        val vm = NuevoViewModel(repo, SavedStateHandle()) { 10000L }
+        vm.seleccionarFaena("fq-202", "Centro Quemchi", "bz-03", "Daniela Lagos", 41, listOf("Buzo no habilitado."))
+        completarFormulario(vm)
+        advanceUntilIdle()
+        assertEquals(Resultado.REQUIERE_REVISION, vm.ui.value.evaluacion.resultado)
     }
 }

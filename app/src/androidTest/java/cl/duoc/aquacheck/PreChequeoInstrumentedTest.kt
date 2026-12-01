@@ -52,7 +52,11 @@ class PreChequeoInstrumentedTest {
             saturacion = "98",
             temperatura = "36.5",
             frecuenciaCardiaca = "75",
-            glicemia = "95"
+            glicemia = "95",
+            rangoProfundidad = cl.duoc.aquacheck.domain.RangoProfundidad.R11_20,
+            emergenciaId = "bz-02",
+            emergencia = "Martín Soto",
+            emergenciaListo = true
         )
         compose.setContent {
             var datos by remember { mutableStateOf(registro) }
@@ -77,7 +81,7 @@ class PreChequeoInstrumentedTest {
         compose.onNodeWithTag("equipo-$compresor-NO_CUMPLE").performScrollTo().performClick()
 
         compose.onNodeWithText("No se puede cerrar la faena.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(Resultado.REQUIERE_REVISION.texto).assertIsDisplayed()
+        compose.onNodeWithText(Resultado.REQUIERE_REVISION.texto).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("cerrar-prechequeo").assertIsNotEnabled()
         compose.onNodeWithTag("guardar-registro").assertIsEnabled()
     }

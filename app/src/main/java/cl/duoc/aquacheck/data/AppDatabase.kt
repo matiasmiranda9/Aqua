@@ -8,7 +8,7 @@ import cl.duoc.aquacheck.model.PreChequeo
 
 @Database(
     entities = [PreChequeo::class, Bitacora::class, Sincronizacion::class, OperacionSync::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

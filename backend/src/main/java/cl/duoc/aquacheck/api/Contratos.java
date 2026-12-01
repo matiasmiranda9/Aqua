@@ -50,20 +50,27 @@ final class Contratos {
         Integer glicemia,
         @Size(max = 3) List<@Size(max = 160) String> alertasEncuesta,
         @Size(max = 4) List<@Valid Evidencia> evidencias,
-        @Valid Bitacora bitacora
+        @Valid Bitacora bitacora,
+        @Size(max = 16) String rangoProfundidad,
+        @Size(max = 128) String emergenciaId,
+        Boolean emergenciaListo,
+        Boolean puertoCerrado,
+        @Size(max = 32) String puertoOrigen
     ) {
         Datos conEvidencias(List<Evidencia> nuevas) {
             return new Datos(faenaId, centro, buzo, buzoId, supervisor, fecha, estados, observaciones,
                 edad, imc, examenVigente, puntajeCalbuco, testEsfuerzoVigente, encuestaRespondida,
                 sistolica, diastolica, saturacion, temperatura, frecuenciaCardiaca, glicemia,
-                alertasEncuesta, nuevas, bitacora);
+                alertasEncuesta, nuevas, bitacora,
+                rangoProfundidad, emergenciaId, emergenciaListo, puertoCerrado, puertoOrigen);
         }
 
         Datos conBitacora(Bitacora nueva) {
             return new Datos(faenaId, centro, buzo, buzoId, supervisor, fecha, estados, observaciones,
                 edad, imc, examenVigente, puntajeCalbuco, testEsfuerzoVigente, encuestaRespondida,
                 sistolica, diastolica, saturacion, temperatura, frecuenciaCardiaca, glicemia,
-                alertasEncuesta, evidencias, nueva);
+                alertasEncuesta, evidencias, nueva,
+                rangoProfundidad, emergenciaId, emergenciaListo, puertoCerrado, puertoOrigen);
         }
     }
 

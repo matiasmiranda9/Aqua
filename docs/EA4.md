@@ -64,7 +64,7 @@ El motor evalúa la edad, el IMC, el examen preocupacional, la evaluación de Ca
 
 Room guarda el registro y su operación de sincronización en una transacción. WorkManager ejecuta la cola al recuperar la conexión. DataStore mantiene preferencias de la app. Cada operación tiene un ID estable y usa la versión confirmada por el servidor para evitar duplicados y sobrescrituras. La interfaz distingue registros pendientes, sincronizados, con error y en conflicto. Un guardado local, incluso verde, sigue siendo provisional hasta la confirmación del servicio.
 
-El semáforo se calcula exclusivamente con los datos ingresados en el ejercicio y las reglas académicas. El panel principal muestra el estado de conectividad y sincronización y un recuadro de **clima en Calbuco** obtenido de la API pública Open-Meteo mediante Retrofit (`weather/`). El último dato se guarda con DataStore para verlo sin conexión. Es información contextual: no interviene en el semáforo ni autoriza o bloquea una faena, y se diferencia de los endpoints propios de Spring Boot.
+El semáforo se calcula exclusivamente con los datos ingresados en el ejercicio y las reglas académicas. El panel principal muestra el estado de conectividad y sincronización y un recuadro de **clima en Calbuco** obtenido de la API pública Open-Meteo mediante Retrofit (`weather/`). El último dato se guarda con DataStore para verlo sin conexión. En la EFT el clima además **sugiere el estado de la Capitanía de Puerto** (ráfagas ≥ 50 km/h o tormenta eléctrica ⇒ puerto cerrado). Es una simulación: el supervisor puede cambiar el estado manualmente y un puerto cerrado bloquea la faena. Se diferencia de los endpoints propios de Spring Boot.
 
 ## Probar
 

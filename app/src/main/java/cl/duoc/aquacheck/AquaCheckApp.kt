@@ -7,6 +7,7 @@ import cl.duoc.aquacheck.data.PreChequeoRepository
 import cl.duoc.aquacheck.data.PreferenciasSesion
 import cl.duoc.aquacheck.data.migracion1a3
 import cl.duoc.aquacheck.data.migracion2a3
+import cl.duoc.aquacheck.data.migracion3a4
 import cl.duoc.aquacheck.data.sync.AquaApi
 import cl.duoc.aquacheck.data.sync.AquaApiFactory
 import cl.duoc.aquacheck.data.sync.PlanificadorSincronizacion
@@ -20,7 +21,7 @@ class AquaCheckApp : Application() {
 
     val repositorio by lazy {
         val db = Room.databaseBuilder(this, AppDatabase::class.java, "aquacheck.db")
-            .addMigrations(migracion1a3, migracion2a3)
+            .addMigrations(migracion1a3, migracion2a3, migracion3a4)
             .build()
         val api = AquaApiFactory.retrofit().create(AquaApi::class.java)
         PreChequeoRepository(db, api, this, planificador::iniciar)

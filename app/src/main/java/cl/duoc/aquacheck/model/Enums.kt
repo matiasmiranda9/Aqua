@@ -9,9 +9,9 @@ enum class Estado(val texto: String) {
 }
 
 enum class Resultado(val texto: String) {
-    CUMPLE("Verde · Criterios completos"),
-    OBSERVADO("Amarillo · Revisión requerida"),
-    REQUIERE_REVISION("Rojo · Faena bloqueada")
+    CUMPLE("Verde · Aprobada para revisión"),
+    OBSERVADO("Amarillo · Observada"),
+    REQUIERE_REVISION("Rojo · Bloqueada")
 }
 
 enum class Rol { SUPERVISOR, JEFE, BUZO }

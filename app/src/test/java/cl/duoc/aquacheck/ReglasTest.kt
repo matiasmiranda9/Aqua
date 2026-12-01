@@ -2,6 +2,7 @@ package cl.duoc.aquacheck
 
 import cl.duoc.aquacheck.domain.CriteriosSimulados
 import cl.duoc.aquacheck.domain.DatosValidacion
+import cl.duoc.aquacheck.domain.RangoProfundidad
 import cl.duoc.aquacheck.domain.Reglas
 import cl.duoc.aquacheck.domain.SignosSimulados
 import cl.duoc.aquacheck.model.CHECKLIST
@@ -28,7 +29,14 @@ class ReglasTest {
         signos = SignosSimulados(120, 80, 98, 36.5, 75, 95),
         estados = List(CHECKLIST.size) { Estado.CUMPLE },
         equiposConFoto = EquipoEvidencia.entries.toSet(),
-        observaciones = ""
+        observaciones = "",
+        buzoId = "bz-01",
+        rangoProfundidad = RangoProfundidad.R1_10,
+        emergenciaId = "bz-02",
+        emergenciaListo = true,
+        puertoCerrado = false,
+        descansoRestanteMinutos = 0,
+        bloqueosAsignacion = emptyList()
     )
 
     @Test
