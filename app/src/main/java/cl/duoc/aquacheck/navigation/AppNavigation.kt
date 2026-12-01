@@ -21,6 +21,8 @@ import cl.duoc.aquacheck.data.CatalogoRepository
 import cl.duoc.aquacheck.data.EstadoSincronizacion
 import cl.duoc.aquacheck.data.FaseFaena
 import cl.duoc.aquacheck.data.Sincronizacion
+import cl.duoc.aquacheck.domain.Elegibilidad
+import cl.duoc.aquacheck.domain.PuertoCapitania
 import cl.duoc.aquacheck.model.Resultado
 import cl.duoc.aquacheck.model.Rol
 import cl.duoc.aquacheck.model.visiblePara
@@ -142,6 +144,7 @@ fun AppNavigation(sesion: SesionViewModel) {
                 catalogo,
                 puedeCrear = activo.rol != Rol.JEFE && destino.arguments?.getBoolean("crear") == true,
                 catalogoLocal = !conectividad || desactualizado,
+                registros = visibles,
                 onSeleccionar = { faena, buzo ->
                     val centro = catalogo.centros.firstOrNull { it.id == faena.centroId }?.nombre
                     if (centro != null) {
@@ -172,14 +175,26 @@ fun AppNavigation(sesion: SesionViewModel) {
             val activo = usuario?.takeUnless { it.rol == Rol.JEFE } ?: return@composable
             val datos = destino.arguments ?: return@composable
             val vm: NuevoViewModel = viewModel(factory = Fabrica)
-            LaunchedEffect(datos) {
+            val catalogoNuevo by catalogoVm.catalogo.collectAsState()
+            LaunchedEffect(datos, catalogoNuevo) {
+                val faenaId = datos.getString("faenaId").orEmpty()
+                val buzoId = datos.getString("buzoId").orEmpty()
+                val centroId = catalogoNuevo.faenas.firstOrNull { it.id == faenaId }?.centroId.orEmpty()
+                val ficha = catalogoNuevo.buzos.firstOrNull { it.id == buzoId }
+                val bloqueos = if (ficha == null) {
+                    listOf("El buzo no está en el catálogo.")
+                } else {
+                    Elegibilidad.motivos(ficha, centroId, datos.getString("centro").orEmpty())
+                }
                 vm.seleccionarFaena(
-                    datos.getString("faenaId").orEmpty(), datos.getString("centro").orEmpty(),
-                    datos.getString("buzoId").orEmpty(), datos.getString("buzo").orEmpty(), datos.getInt("edad")
+                    faenaId, datos.getString("centro").orEmpty(),
+                    buzoId, datos.getString("buzo").orEmpty(), datos.getInt("edad"), bloqueos
                 )
             }
             NuevoScreen(
                 vm, activo,
+                buzosEmergencia = catalogoNuevo.buzos,
+                sugerenciaPuerto = clima.clima?.let { PuertoCapitania.sugerir(it.rafagas, it.codigo) },
                 onGuardado = { id ->
                     nav.navigate("detalle/$id") { popUpTo(rutaNuevo) { inclusive = true } }
                 },
@@ -202,6 +217,7 @@ fun AppNavigation(sesion: SesionViewModel) {
                 activo.rol == Rol.SUPERVISOR && estado.faseConfirmada(FaseFaena.EN_CURSO)
             DetalleScreen(
                 vm = viewModel(factory = Fabrica),
+                bitacora = bitacoras.find { it.preChequeoId == id.toString() },
                 onAprobar = if (puedeAprobar) ({ faenas.aprobar(id, activo) }) else null,
                 onIniciar = if (puedeIniciar) ({ faenas.iniciar(id, activo) }) else null,
                 onBitacora = if (puedeAbrirBitacora) ({

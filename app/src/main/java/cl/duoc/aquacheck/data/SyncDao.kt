@@ -48,6 +48,9 @@ internal interface SyncDao {
     """)
     suspend fun reintentarErrores()
 
+    @Query("SELECT MAX(fechaEpochMillis) FROM bitacoras WHERE buzo = :buzo COLLATE NOCASE")
+    suspend fun ultimaInmersion(buzo: String): Long?
+
     @Query("SELECT * FROM bitacoras ORDER BY fechaEpochMillis DESC")
     fun observarBitacoras(): Flow<List<Bitacora>>
 

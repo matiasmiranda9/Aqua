@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import cl.duoc.aquacheck.data.PreChequeoRepository
 import cl.duoc.aquacheck.data.importarFotoEvidencia
 import cl.duoc.aquacheck.domain.DatosValidacion
+import cl.duoc.aquacheck.domain.Descanso
+import cl.duoc.aquacheck.domain.RangoProfundidad
 import cl.duoc.aquacheck.domain.Reglas
 import cl.duoc.aquacheck.domain.SignosSimulados
 import cl.duoc.aquacheck.model.CHECKLIST
@@ -63,6 +65,14 @@ data class NuevoUiState(
     val frecuenciaCardiaca: String = "",
     val glicemia: String = "",
     val alertas: Set<String> = emptySet(),
+    val rangoProfundidad: RangoProfundidad? = null,
+    val emergenciaId: String = "",
+    val emergencia: String = "",
+    val emergenciaListo: Boolean = false,
+    val puertoCerrado: Boolean = false,
+    val puertoOrigen: String = "",
+    val bloqueosAsignacion: List<String> = emptyList(),
+    val descansoRestanteMin: Long = 0,
     val error: String? = null,
     val guardando: Boolean = false,
     val procesandoFoto: Boolean = false,
@@ -91,7 +101,14 @@ data class NuevoUiState(
             signos = signos,
             estados = estados,
             equiposConFoto = fotosEquipos.keys,
-            observaciones = observaciones
+            observaciones = observaciones,
+            buzoId = buzoId,
+            rangoProfundidad = rangoProfundidad,
+            emergenciaId = emergenciaId,
+            emergenciaListo = emergenciaListo,
+            puertoCerrado = puertoCerrado,
+            descansoRestanteMinutos = descansoRestanteMin,
+            bloqueosAsignacion = bloqueosAsignacion
         )
     )
 }
@@ -115,8 +132,37 @@ class NuevoViewModel(
             .associate { it.equipo to it.ruta }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    fun seleccionarFaena(faenaId: String, centro: String, buzoId: String, buzo: String, edad: Int) {
-        actualizar { copy(faenaId = faenaId, centro = centro, buzoId = buzoId, buzo = buzo, edad = edad) }
+    fun seleccionarFaena(
+        faenaId: String,
+        centro: String,
+        buzoId: String,
+        buzo: String,
+        edad: Int,
+        bloqueosAsignacion: List<String> = emptyList()
+    ) {
+        actualizar {
+            copy(
+                faenaId = faenaId, centro = centro, buzoId = buzoId, buzo = buzo, edad = edad,
+                bloqueosAsignacion = bloqueosAsignacion
+            )
+        }
+        cargarDescanso(buzo)
+    }
+
+    /** Aplica la regla de descanso de 24 h usando la última bitácora registrada del buzo. */
+    private fun cargarDescanso(buzo: String) {
+        viewModelScope.launch {
+            val ultima = try {
+                repo.ultimaInmersion(buzo)
+            } catch (cancelacion: CancellationException) {
+                throw cancelacion
+            } catch (_: Exception) {
+                null
+            }
+            val restante = Descanso.restanteMinutos(ultima, reloj())
+            savedState["descansoMin"] = restante
+            _ui.update { it.copy(descansoRestanteMin = restante) }
+        }
     }
 
     fun actualizar(cambio: NuevoUiState.() -> NuevoUiState) {
@@ -250,7 +296,13 @@ class NuevoViewModel(
             motivos = evaluacion.motivos,
             evidencias = evidencias,
             cerrado = cerrar,
-            rolResponsable = usuario.rol
+            rolResponsable = usuario.rol,
+            rangoProfundidad = datos.rangoProfundidad?.name.orEmpty(),
+            emergenciaId = datos.emergenciaId,
+            emergencia = datos.emergencia,
+            emergenciaListo = datos.emergenciaListo,
+            puertoCerrado = datos.puertoCerrado,
+            puertoOrigen = datos.puertoOrigen
         )
         viewModelScope.launch {
             try {
@@ -297,6 +349,14 @@ class NuevoViewModel(
         frecuenciaCardiaca = savedState["fc"] ?: "",
         glicemia = savedState["glicemia"] ?: "",
         alertas = savedState.get<ArrayList<String>>("alertas")?.toSet().orEmpty(),
+        rangoProfundidad = RangoProfundidad.desdeNombre(savedState["rango"]),
+        emergenciaId = savedState["emergenciaId"] ?: "",
+        emergencia = savedState["emergencia"] ?: "",
+        emergenciaListo = savedState["emergenciaListo"] ?: false,
+        puertoCerrado = savedState["puertoCerrado"] ?: false,
+        puertoOrigen = savedState["puertoOrigen"] ?: "",
+        bloqueosAsignacion = savedState.get<ArrayList<String>>("bloqueosAsignacion").orEmpty(),
+        descansoRestanteMin = savedState["descansoMin"] ?: 0L,
         idGuardado = savedState["idGuardado"]
     )
 
@@ -320,6 +380,13 @@ class NuevoViewModel(
         savedState["fc"] = datos.frecuenciaCardiaca
         savedState["glicemia"] = datos.glicemia
         savedState["alertas"] = ArrayList(datos.alertas)
+        savedState["rango"] = datos.rangoProfundidad?.name
+        savedState["emergenciaId"] = datos.emergenciaId
+        savedState["emergencia"] = datos.emergencia
+        savedState["emergenciaListo"] = datos.emergenciaListo
+        savedState["puertoCerrado"] = datos.puertoCerrado
+        savedState["puertoOrigen"] = datos.puertoOrigen
+        savedState["bloqueosAsignacion"] = ArrayList(datos.bloqueosAsignacion)
         EquipoEvidencia.entries.forEach { equipo ->
             val foto = datos.fotosEquipos[equipo]
             savedState["${equipo.name}.ruta"] = foto?.ruta

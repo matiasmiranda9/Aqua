@@ -127,6 +127,9 @@ class PreChequeoRepository internal constructor(
         programar()
     }
 
+    /** Fecha de la última inmersión registrada del buzo (bitácora), base de la regla de descanso de 24 h. */
+    suspend fun ultimaInmersion(buzo: String): Long? = sync.ultimaInmersion(buzo)
+
     suspend fun reintentarSincronizacion() {
         sync.reintentarErrores()
         programar()

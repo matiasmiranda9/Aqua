@@ -25,6 +25,7 @@ final class Reglas {
     private static final Map<Equipo, Integer> FOTO_DE_ITEM = Map.of(
         Equipo.AIRE, 7, Equipo.FILTROS, 2, Equipo.ALETAS, 8, Equipo.CENSUS, 3
     );
+    private static final Set<String> RANGOS = Set.of("R1_10", "R11_20", "R21_30", "R31_40");
     private static final String ENCUESTA_DESCANSO = "¿Durmió menos de 6 horas?";
 
     private Reglas() {}
@@ -62,6 +63,23 @@ final class Reglas {
             } else {
                 criticos.add("Revisar condición declarada en la encuesta: " + respuesta);
             }
+        }
+
+        // Reglas EFT: solo se validan si el cliente informa el dato (null = cliente antiguo).
+        if (ficha.rangoProfundidad() != null && !RANGOS.contains(ficha.rangoProfundidad())) {
+            criticos.add("Debe elegir un rango de profundidad válido.");
+        }
+        if (ficha.emergenciaId() != null || ficha.emergenciaListo() != null) {
+            if (vacio(ficha.emergenciaId())) {
+                criticos.add("Debe designar un buzo de emergencia.");
+            } else if (ficha.emergenciaId().equals(ficha.buzoId())) {
+                criticos.add("El buzo de emergencia debe ser distinto del buzo principal.");
+            } else if (!Boolean.TRUE.equals(ficha.emergenciaListo())) {
+                criticos.add("El buzo de emergencia debe estar disponible y con su equipo listo.");
+            }
+        }
+        if (Boolean.TRUE.equals(ficha.puertoCerrado())) {
+            criticos.add("Capitanía de Puerto cerrada: no se puede zarpar.");
         }
 
         var estados = ficha.estados() == null ? Collections.<Estado>emptyList() : ficha.estados();

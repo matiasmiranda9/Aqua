@@ -95,3 +95,19 @@ private fun SupportSQLiteDatabase.crearTablasEA4() {
     execSQL("CREATE UNIQUE INDEX index_operaciones_sync_operacionId ON operaciones_sync (operacionId)")
     execSQL("CREATE INDEX index_operaciones_sync_preChequeoId ON operaciones_sync (preChequeoId)")
 }
+
+internal val migracion3a4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val columnas = linkedMapOf(
+            "rangoProfundidad" to "TEXT NOT NULL DEFAULT ''",
+            "emergenciaId" to "TEXT NOT NULL DEFAULT ''",
+            "emergencia" to "TEXT NOT NULL DEFAULT ''",
+            "emergenciaListo" to "INTEGER NOT NULL DEFAULT 0",
+            "puertoCerrado" to "INTEGER NOT NULL DEFAULT 0",
+            "puertoOrigen" to "TEXT NOT NULL DEFAULT ''"
+        )
+        columnas.forEach { (nombre, tipo) ->
+            db.execSQL("ALTER TABLE prechequeos ADD COLUMN `$nombre` $tipo")
+        }
+    }
+}

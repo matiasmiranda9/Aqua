@@ -107,7 +107,12 @@ internal data class DatosRemotos(
     val glicemia: Int,
     val alertasEncuesta: List<String>,
     val evidencias: List<EvidenciaRemota>,
-    val bitacora: BitacoraRemota? = null
+    val bitacora: BitacoraRemota? = null,
+    val rangoProfundidad: String? = null,
+    val emergenciaId: String? = null,
+    val emergenciaListo: Boolean? = null,
+    val puertoCerrado: Boolean? = null,
+    val puertoOrigen: String? = null
 )
 
 internal data class EvidenciaRemota(

@@ -42,7 +42,14 @@ data class DatosValidacion(
     val signos: SignosSimulados,
     val estados: List<Estado>,
     val equiposConFoto: Set<EquipoEvidencia>,
-    val observaciones: String
+    val observaciones: String,
+    val buzoId: String,
+    val rangoProfundidad: RangoProfundidad?,
+    val emergenciaId: String,
+    val emergenciaListo: Boolean,
+    val puertoCerrado: Boolean,
+    val descansoRestanteMinutos: Long,
+    val bloqueosAsignacion: List<String>
 )
 
 data class Evaluacion(
@@ -62,6 +69,20 @@ object Reglas {
         val bloqueos = buildList {
             if (!datos.faenaIdentificada) add("Selecciona un centro y una faena del catálogo.")
             if (!datos.buzoIdentificado) add("Selecciona la ficha de un buzo simulado.")
+            addAll(datos.bloqueosAsignacion)
+            if (datos.descansoRestanteMinutos > 0) {
+                add(
+                    "Regla de descanso: el buzo participó en una inmersión hace menos de ${Descanso.HORAS} h. " +
+                        "Podrá volver en ${Descanso.texto(datos.descansoRestanteMinutos)}."
+                )
+            }
+            if (datos.puertoCerrado) add("Capitanía de Puerto cerrado por mal clima: la faena queda bloqueada.")
+            if (datos.rangoProfundidad == null) add("Selecciona el rango de profundidad de la faena.")
+            when {
+                datos.emergenciaId.isBlank() -> add("Asigna un buzo de emergencia.")
+                datos.emergenciaId == datos.buzoId -> add("El buzo de emergencia debe ser distinto del buzo principal.")
+                !datos.emergenciaListo -> add("Confirma la disponibilidad y el equipamiento del buzo de emergencia.")
+            }
             if (datos.edad !in criterios.edadAdmitida) add("Edad ausente o fuera del rango académico de la ficha.")
             if (datos.imc == null || !datos.imc.isFinite() ||
                 datos.imc < criterios.imcMinimo || datos.imc >= criterios.imcMaximoExclusivo
@@ -85,7 +106,14 @@ object Reglas {
                 }
             }
             EquipoEvidencia.entries.filterNot { it in datos.equiposConFoto }.forEach {
-                add("Falta evidencia obligatoria: ${it.texto}.")
+                if (it == EquipoEvidencia.AIRE && datos.rangoProfundidad?.exigeEvidenciaSeguridad == true) {
+                    add(
+                        "Inmersión sobre ${RangoProfundidad.UMBRAL_EVIDENCIA_METROS} m: falta la fotografía " +
+                            "obligatoria de ${it.texto} (equipo de seguridad). Sin evidencia no se puede cerrar la faena."
+                    )
+                } else {
+                    add("Falta evidencia obligatoria: ${it.texto}.")
+                }
             }
         }
         val observaciones = buildList {

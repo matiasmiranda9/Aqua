@@ -34,5 +34,11 @@ data class PreChequeo(
     @ColumnInfo(defaultValue = "''") val motivos: List<String> = emptyList(),
     @ColumnInfo(defaultValue = "'[]'") val evidencias: List<EvidenciaEquipo> = emptyList(),
     @ColumnInfo(defaultValue = "0") val cerrado: Boolean = false,
-    @ColumnInfo(defaultValue = "'SUPERVISOR'") val rolResponsable: Rol = Rol.SUPERVISOR
+    @ColumnInfo(defaultValue = "'SUPERVISOR'") val rolResponsable: Rol = Rol.SUPERVISOR,
+    @ColumnInfo(defaultValue = "''") val rangoProfundidad: String = "",
+    @ColumnInfo(defaultValue = "''") val emergenciaId: String = "",
+    @ColumnInfo(defaultValue = "''") val emergencia: String = "",
+    @ColumnInfo(defaultValue = "0") val emergenciaListo: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val puertoCerrado: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val puertoOrigen: String = ""
 )

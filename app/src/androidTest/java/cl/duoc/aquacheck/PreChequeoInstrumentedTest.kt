@@ -52,7 +52,11 @@ class PreChequeoInstrumentedTest {
             saturacion = "98",
             temperatura = "36.5",
             frecuenciaCardiaca = "75",
-            glicemia = "95"
+            glicemia = "95",
+            rangoProfundidad = cl.duoc.aquacheck.domain.RangoProfundidad.R11_20,
+            emergenciaId = "bz-02",
+            emergencia = "Martín Soto",
+            emergenciaListo = true
         )
         compose.setContent {
             var datos by remember { mutableStateOf(registro) }

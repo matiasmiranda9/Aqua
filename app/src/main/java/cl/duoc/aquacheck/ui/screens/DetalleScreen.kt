@@ -27,6 +27,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Anchor
+import cl.duoc.aquacheck.model.Bitacora
+import cl.duoc.aquacheck.report.InformePdf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,6 +64,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun DetalleScreen(
     vm: DetalleViewModel,
+    bitacora: Bitacora? = null,
     onIniciar: (() -> Unit)? = null,
     onBitacora: (() -> Unit)? = null,
     onAprobar: (() -> Unit)? = null,
@@ -58,6 +74,26 @@ fun DetalleScreen(
 ) {
     val registro by vm.registro.collectAsState()
     val sincronizacion by vm.sincronizacion.collectAsState()
+    val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var estadoPdf by remember { mutableStateOf<String?>(null) }
+    val crearPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destino ->
+        val actual = registro
+        if (destino != null && actual != null) {
+            alcance.launch {
+                estadoPdf = try {
+                    withContext(Dispatchers.IO) {
+                        val salida = contexto.contentResolver.openOutputStream(destino)
+                            ?: throw java.io.IOException("No se pudo abrir el destino.")
+                        salida.use { InformePdf.escribir(contexto, actual, bitacora, it) }
+                    }
+                    "Informe PDF guardado correctamente."
+                } catch (error: Exception) {
+                    "No se pudo guardar el PDF: ${error.message ?: "error desconocido"}"
+                }
+            }
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -92,6 +128,45 @@ fun DetalleScreen(
             onAprobar?.let { Button(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Aprobar prechequeo") } }
             onIniciar?.let { Button(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Iniciar faena") } }
             onBitacora?.let { OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Abrir bitácora post-inmersión") } }
+
+            SeccionDetalle("Profundidad, emergencia y puerto", Icons.Default.Anchor) {
+                Text("Rango de profundidad · ${r.rangoProfundidad.ifBlank { "Sin registrar" }}")
+                Text(
+                    "Buzo de emergencia · " + r.emergencia.ifBlank { "Sin designar" } +
+                        if (r.emergencia.isNotBlank()) (if (r.emergenciaListo) " (listo)" else " (NO listo)") else ""
+                )
+                Text(
+                    "Capitanía de Puerto · " + (if (r.puertoCerrado) "Cerrado" else "Abierto") +
+                        (if (r.puertoOrigen.isNotBlank()) " (${r.puertoOrigen})" else "")
+                )
+            }
+
+            SeccionDetalle("Informe PDF", Icons.Default.PictureAsPdf) {
+                Text("Genera el informe de esta faena con resultado, buzos, checklist, bitácora, alertas y fotos.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { crearPdf.launch(InformePdf.nombreArchivo(r)) }) { Text("Descargar PDF") }
+                    OutlinedButton(onClick = {
+                        alcance.launch {
+                            estadoPdf = try {
+                                val uri = withContext(Dispatchers.IO) { InformePdf.archivoCompartible(contexto, r, bitacora) }
+                                val envio = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/pdf"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    putExtra(Intent.EXTRA_SUBJECT, "Informe AquaCheck ${r.centro}")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                contexto.startActivity(Intent.createChooser(envio, "Compartir informe").apply {
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                })
+                                "Informe listo para compartir."
+                            } catch (error: Exception) {
+                                "No se pudo compartir el PDF: ${error.message ?: "error desconocido"}"
+                            }
+                        }
+                    }) { Text("Compartir") }
+                }
+                estadoPdf?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
 
             val motivos = (r.motivos + sincronizacion?.motivosServidor.orEmpty()).distinct()
             if (motivos.isNotEmpty()) {

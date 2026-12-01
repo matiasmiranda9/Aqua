@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import cl.duoc.aquacheck.data.FaseFaena
 import cl.duoc.aquacheck.model.Bitacora
+import cl.duoc.aquacheck.model.CatalogoSimulado
 import cl.duoc.aquacheck.model.EquipoEvidencia
 import cl.duoc.aquacheck.model.Estado
 import cl.duoc.aquacheck.model.EvidenciaEquipo
@@ -112,7 +113,12 @@ internal fun PreChequeo.datosRemotos(
     glicemia = glicemia,
     alertasEncuesta = alertasEncuesta,
     evidencias = fotosRemotas,
-    bitacora = bitacora?.remota()
+    bitacora = bitacora?.remota(),
+    rangoProfundidad = rangoProfundidad,
+    emergenciaId = emergenciaId,
+    emergenciaListo = emergenciaListo,
+    puertoCerrado = puertoCerrado,
+    puertoOrigen = puertoOrigen
 )
 
 internal fun EvidenciaEquipo.remota(base64: String?) = EvidenciaRemota(
@@ -182,7 +188,13 @@ internal fun RegistroRemoto.local(id: Int, evidencias: List<EvidenciaEquipo>): P
         motivos = motivos.orEmpty(),
         evidencias = evidencias,
         cerrado = fase() in fasesAprobadas,
-        rolResponsable = Rol.entries.firstOrNull { it.name.equals(registradoPor, ignoreCase = true) } ?: Rol.SUPERVISOR
+        rolResponsable = Rol.entries.firstOrNull { it.name.equals(registradoPor, ignoreCase = true) } ?: Rol.SUPERVISOR,
+        rangoProfundidad = payload.rangoProfundidad.orEmpty(),
+        emergenciaId = payload.emergenciaId.orEmpty(),
+        emergencia = CatalogoSimulado.buzos.firstOrNull { it.id == payload.emergenciaId }?.nombre.orEmpty(),
+        emergenciaListo = payload.emergenciaListo ?: false,
+        puertoCerrado = payload.puertoCerrado ?: false,
+        puertoOrigen = payload.puertoOrigen.orEmpty()
     )
 }
 

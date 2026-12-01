@@ -14,89 +14,29 @@ AquaCheck lo hace desde el teléfono:
 - Si hay un problema grave, **bloquea la faena** y explica el motivo.
 - Pide **fotos** de los equipos importantes: maleta de aire, filtros del compresor, aletas y Census.
 - Guarda la **bitácora** después de bucear y avisa al jefe de centro si el descenso o el ascenso fueron demasiado rápidos.
+- Aplica reglas de **profundidad, buzo de emergencia, descanso de 24 horas y Capitanía de Puerto**.
+- Genera un **informe PDF** por faena.
+- Incluye información del **clima de Calbuco**, con fines informativos.
 - Funciona **sin internet** y sincroniza cuando vuelve la conexión.
 
 > El semáforo es solo para el ejercicio. No reemplaza a un supervisor ni a personal médico.
 
 ## ¿Cómo está hecho?
 
-```
+```text
 App Android  →  Servidor Spring Boot  →  Base de datos H2
      │
      └──────→  Open-Meteo (clima de Calbuco, solo informativo)
 ```
 
 - **App:** Kotlin, Jetpack Compose y MVVM. Guarda los datos en el teléfono con Room y DataStore, y los envía al servidor con Retrofit. WorkManager reintenta la sincronización cuando hay internet.
-- **Servidor:** Java 17 y Spring Boot. Valida las mismas reglas del semáforo y controla qué puede hacer cada rol.
+- **Servidor:** Java 17 y Spring Boot. Valida las reglas del semáforo y controla qué puede hacer cada rol.
+- **Clima:** consulta Open-Meteo para mostrar información meteorológica.
 - **Documentación de la API:** Swagger.
 
-## Cómo probarlo
+## Gestión de usuarios y permisos
 
-### 1. Levantar el servidor
+La aplicación contempla distintos cargos, con opciones disponibles según las responsabilidades de cada usuario.
 
-Necesitas Java 17 o superior y Maven.
-
-```bash
-cd backend
-mvn spring-boot:run
-```
-
-Cuando termine de arrancar, abre **Swagger** en http://localhost:8080/swagger-ui/index.html.
-Para probar, pulsa *Authorize* e ingresa con el usuario `supervisor` y el código `1234`.
-
-### 2. Instalar la app en el teléfono
-
-1. Activa la depuración USB en el teléfono y conéctalo al computador.
-2. Instala la APK:
-   ```bash
-   adb install -r app-release.apk
-   ```
-3. Conecta el teléfono con el servidor:
-   ```bash
-   adb reverse tcp:8080 tcp:8080
-   ```
-4. Abre la app e ingresa como `supervisor` con el código `1234`.
-
-También puedes abrir el proyecto en Android Studio y ejecutarlo en un emulador.
-
-### Usuarios de prueba
-
-| Usuario | Qué puede hacer |
-| --- | --- |
-| `buzo` | Registrar un prechequeo y adjuntar fotos. |
-| `supervisor` | Registrar, aprobar, iniciar la faena y llenar la bitácora. |
-| `jefe` | Consultar registros y revisar las alertas. |
-
-El código de los tres es `1234`. Son datos de práctica.
-
-## Endpoints principales
-
-| Ruta | Para qué sirve |
-| --- | --- |
-| `GET /api/v1/health` | Ver si el servidor está funcionando. |
-| `GET /api/v1/sites`, `/operations`, `/divers`, `/equipment` | Listar centros, faenas, buzos y equipos. |
-| `GET /api/v1/records` | Listar los registros de prechequeo, bitácora y alertas. |
-| `GET /api/v1/records/{id}` | Ver un registro. |
-| `PUT /api/v1/records/{id}` | Guardar, aprobar, iniciar, cerrar o revisar un registro. |
-| `DELETE /api/v1/records/{id}` | Archivar un registro (solo el jefe). |
-
-La lista completa está en Swagger.
-
-## Pruebas
-
-```bash
-./gradlew :app:testDebugUnitTest      # pruebas de la app
-./gradlew :app:businessCoverage       # reporte de cobertura
-mvn -f backend/pom.xml test           # pruebas del servidor
-```
-
-El reporte de cobertura queda en `app/build/reports/jacoco/businessCoverage/html/index.html`.
-
-## Organización del trabajo
-
-- Tareas en Trello: [tablero AquaCheck Buceo](https://trello.com/b/QaraBhPO/aquacheck-buceo)
-- Más detalles técnicos y guion de la defensa: [docs/EA4.md](docs/EA4.md)
-
-## Importante
-
-Todos los buzos, exámenes y faenas son ficticios. La llave de firma (`.jks`) y las contraseñas reales no están en el repositorio.
+- **Buzo:** registra prechequeos y adjunta fotografías.
+- **Supervisor:** revisa registros, aprueba y gestiona las faenas,
